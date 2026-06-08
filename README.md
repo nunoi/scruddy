@@ -1,2 +1,2 @@
 # scruddy
-Friendly script linking tool - Script Buddy
+Script Buddy - Friendly script linking tool
