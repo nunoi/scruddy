@@ -1,12 +1,12 @@
 title = "scruddy configuration file"
 
-source = "~/src/bash-scripts/src"
+source = "/home/nuno/src/bash-scripts/src"
 
-dest = "~/bin"
+dest = "/home/nuno/bin"
 
+ignore = ["classdojo"]
 #ignore = [ "classdojo",
 #           "legacy",
 #           "konsole/layouts",
 #           "samba"
 #]
-
