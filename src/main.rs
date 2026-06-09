@@ -1,16 +1,14 @@
 use std::collections::{BTreeSet, HashMap};
 use std::env;
-use std::fs::File;
 use std::path::Path;
-use std::sync::OnceLock;
 
-mod conf;
-mod filedata;
+pub mod conf;
+pub mod filedata;
 
 extern crate walkdir;
 use walkdir::WalkDir;
 
-use crate::filedata::filedata::FileData;
+use crate::filedata::FileData;
 
 // fn main() -> io::Result<()> {
 fn main() {
@@ -18,14 +16,14 @@ fn main() {
     println!("The current directory is {}", path.display());
     // Ok(());
 
-    let conf = conf::conf::get_conf();
+    let conf = conf::get_conf();
     println!("{:?}", conf);
 
     let src = load_file_data(&conf.source);
 
     let dest = load_file_data(&conf.dest);
 
-    let mut fdata: BTreeSet<filedata::filedata::FileData> = BTreeSet::new();
+    let mut fdata: BTreeSet<filedata::FileData> = BTreeSet::new();
     for (k, v) in src {
         if !is_ignored(&v) {
             let fd = fill_file_data(&v, &k);
@@ -38,12 +36,20 @@ fn main() {
 }
 
 fn fill_file_data(path: &String, name: &String) -> FileData {
+    let conf = conf::get_conf();
+    let mut src: bool = false;
+    let mut dst: bool = false;
+    if path.to_string() == conf.source {
+        src = true;
+    } else {
+        dst = true;
+    }
     let f = Path::new(path).join(name);
     let fd = FileData {
         filename: name.to_string(),
         path: path.to_string(),
-        insrc: true,
-        indest: false,
+        insrc: src,
+        indest: dst,
         isdir: f.is_dir(),
         islink: f.is_symlink(),
     };
@@ -51,7 +57,7 @@ fn fill_file_data(path: &String, name: &String) -> FileData {
 }
 
 fn is_ignored(s: &String) -> bool {
-    let conf = conf::conf::get_conf();
+    let conf = conf::get_conf();
     for i in &conf.ignore {
         if s.contains(i) {
             return true;
