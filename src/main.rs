@@ -24,12 +24,14 @@ fn main() {
     let dest = load_file_data(&conf.dest);
 
     let mut fdata: BTreeSet<filedata::FileData> = BTreeSet::new();
-    for (k, v) in src {
-        if !is_ignored(&v) {
-            let fd = fill_file_data(&v, &k);
-            fdata.insert(fd);
-        } else {
-            println!("Ignoring: {} - {}", k, v);
+    for hm in [src, dest] {
+        for (k, v) in hm {
+            if !is_ignored(&v) {
+                let fd = fill_file_data(&v, &k);
+                fdata.insert(fd);
+            } else {
+                // println!("Ignoring: {} - {}", k, v);
+            }
         }
     }
     println!("{:?}", fdata);
