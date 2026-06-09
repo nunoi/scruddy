@@ -1,12 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
 use std::env;
+use std::fs::File;
 use std::path::Path;
+use std::sync::OnceLock;
 
 mod conf;
 mod filedata;
 
 extern crate walkdir;
-use config::ValueKind::I64;
 use walkdir::WalkDir;
 
 use crate::filedata::filedata::FileData;
@@ -20,30 +21,38 @@ fn main() {
     let conf = conf::conf::get_conf();
     println!("{:?}", conf);
 
-    let src = load_file_data(conf.source);
+    let src = load_file_data(&conf.source);
 
-    let dest = load_file_data(conf.dest);
+    let dest = load_file_data(&conf.dest);
 
     let mut fdata: BTreeSet<filedata::filedata::FileData> = BTreeSet::new();
     for (k, v) in src {
         if !is_ignored(&v) {
-            let fd = FileData {
-                filename: k,
-                path: v,
-                insrc: true,
-                indest: false,
-                isdir: false,
-            };
+            let fd = fill_file_data(&v, &k);
             fdata.insert(fd);
         } else {
             println!("Ignoring: {} - {}", k, v);
         }
     }
-    // println!("{:?}", fdata);
+    println!("{:?}", fdata);
+}
+
+fn fill_file_data(path: &String, name: &String) -> FileData {
+    let f = Path::new(path).join(name);
+    let fd = FileData {
+        filename: name.to_string(),
+        path: path.to_string(),
+        insrc: true,
+        indest: false,
+        isdir: f.is_dir(),
+        islink: f.is_symlink(),
+    };
+    fd
 }
 
 fn is_ignored(s: &String) -> bool {
-    for i in ["/classdojo", "/legacy", "/konsole/layouts", "/samba"] {
+    let conf = conf::conf::get_conf();
+    for i in &conf.ignore {
         if s.contains(i) {
             return true;
         }
@@ -51,7 +60,7 @@ fn is_ignored(s: &String) -> bool {
     false
 }
 
-fn load_file_data(path: String) -> HashMap<String, String> {
+fn load_file_data(path: &String) -> HashMap<String, String> {
     let mut hs = HashMap::new();
     for file in WalkDir::new(path).into_iter().filter_map(|file| file.ok()) {
         let path = Path::new(file.path());

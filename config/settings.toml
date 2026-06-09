@@ -4,9 +4,9 @@ source = "/home/nuno/src/bash-scripts/src"
 
 dest = "/home/nuno/bin"
 
-ignore = ["classdojo"]
-#ignore = [ "classdojo",
-#           "legacy",
-#           "konsole/layouts",
-#           "samba"
-#]
+#ignore = ["classdojo"]
+ignore = [ "classdojo",
+           "legacy",
+           "konsole/layouts",
+           "samba"
+]

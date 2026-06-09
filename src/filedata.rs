@@ -8,6 +8,7 @@ pub mod filedata {
         pub insrc: bool,
         pub indest: bool,
         pub isdir: bool,
+        pub islink: bool,
     }
 
     impl Ord for FileData {

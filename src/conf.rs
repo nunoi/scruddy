@@ -1,5 +1,8 @@
 pub mod conf {
     use config::{Config, File, FileFormat};
+    use std::sync::OnceLock;
+
+    static CONFIG: OnceLock<Conf> = OnceLock::new();
 
     #[derive(Debug, serde::Deserialize)]
     pub struct Conf {
@@ -8,20 +11,31 @@ pub mod conf {
         pub ignore: Vec<String>,
     }
 
-    pub fn get_conf() -> Conf {
+    pub fn get_conf() -> &'static Conf {
         let cfg = Config::builder()
             .add_source(File::with_name("config/settings"))
             .build()
             .unwrap();
 
-        let conf = match cfg.try_deserialize::<Conf>() {
-            Ok(res) => res,
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
-        conf
+        CONFIG.get_or_init(|| {
+            let conf = match cfg.try_deserialize::<Conf>() {
+                Ok(res) => res,
+                Err(e) => {
+                    panic!("ERROR: {}", e);
+                }
+            };
+            conf
+        })
     }
+
+    /*
+        CONFIG.get_or_init(|| {
+            AppConfig {
+                host: String::from("127.0.0.1"),
+                port: 8080,
+            }
+        })
+    */
 
     #[test]
     fn test_file() {
