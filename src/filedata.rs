@@ -1,4 +1,3 @@
-
 use std::cmp::Ordering;
 
 #[derive(Debug)]
@@ -13,7 +12,9 @@ pub struct FileData {
 
 impl Ord for FileData {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.filename.cmp(&other.filename)
+        self.path
+            .cmp(&other.path)
+            .then(self.filename.cmp(&other.filename))
     }
 }
 
