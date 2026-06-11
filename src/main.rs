@@ -6,7 +6,7 @@ pub mod conf;
 pub mod filedata;
 
 extern crate walkdir;
-use is_executable::is_executable;
+use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
 use crate::filedata::FileData;
@@ -32,8 +32,8 @@ fn main() {
 fn pretty_print(fdata: BTreeSet<FileData>) {
     for file in &fdata {
         println!(
-            "{}/{} - {} - {}",
-            file.path, file.filename, file.insrc, file.indest
+            "{}/{}\t\t{}-{}-{}",
+            file.path, file.filename, file.insrc, file.indest, file.isexe
         );
     }
 }
@@ -64,6 +64,7 @@ fn fill_file_data(name: &String, path: &String, src: bool, dst: bool) -> FileDat
         indest: dst,
         isdir: f.is_dir(),
         islink: f.is_symlink(),
+        isexe: f.is_executable(),
     };
     fd
 }
@@ -85,10 +86,6 @@ fn load_file_data(path: &String, ignore: &Vec<String>) -> HashMap<String, String
 }
 
 fn is_ignored(s: &String, ignore: &Vec<String>) -> bool {
-    let p = PathBuf::from(s);
-    if is_executable(&p) {
-        return true;
-    }
     for i in ignore.iter() {
         if s.contains(i) {
             return true;
@@ -106,13 +103,17 @@ source = "~/src/bash-scripts/src"
 
 dest = "~/bin"
 
-ignore = [ "classdojo", "legacy", "konsole/layouts", "samba" ]
+ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
                 "#;
 
     let conf = conf::get_conf(Some(s));
     assert_eq!(
         true,
         is_ignored(&"/src/legacy/tvtime.sh".to_string(), &conf.ignore)
+    );
+    assert_eq!(
+        true,
+        is_ignored(&"/src/samba/README.md".to_string(), &conf.ignore)
     );
 }
 
@@ -125,7 +126,7 @@ source = "~/src/bash-scripts/src"
 
 dest = "~/bin"
 
-ignore = [ "classdojo", "legacy", "konsole/layouts", "samba" ]
+ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
                 "#;
 
     let conf = conf::get_conf(Some(s));

@@ -8,6 +8,7 @@ pub struct FileData {
     pub indest: bool,
     pub isdir: bool,
     pub islink: bool,
+    pub isexe: bool,
 }
 
 impl Ord for FileData {
