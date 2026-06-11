@@ -1,7 +1,6 @@
-use config::{Config, File};
-use std::sync::OnceLock;
+use config::{Config, File, FileFormat};
 
-static CONFIG: OnceLock<Conf> = OnceLock::new();
+static CONF_FILE: &str = "config/settings";
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Conf {
@@ -10,21 +9,28 @@ pub struct Conf {
     pub ignore: Vec<String>,
 }
 
-pub fn get_conf() -> &'static Conf {
-    let cfg = Config::builder()
-        .add_source(File::with_name("config/settings"))
-        .build()
-        .unwrap();
+pub fn get_conf(cfg_str: Option<&str>) -> Conf {
+    let cfg: Config;
 
-    CONFIG.get_or_init(|| {
-        let conf = match cfg.try_deserialize::<Conf>() {
-            Ok(res) => res,
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
-        conf
-    })
+    if let Some(s) = cfg_str {
+        cfg = Config::builder()
+            .add_source(File::from_str(s, FileFormat::Toml))
+            .build()
+            .unwrap();
+    } else {
+        cfg = Config::builder()
+            .add_source(File::with_name(CONF_FILE))
+            .build()
+            .unwrap();
+    }
+
+    let conf = match cfg.try_deserialize::<Conf>() {
+        Ok(res) => res,
+        Err(e) => {
+            panic!("ERROR: {}", e);
+        }
+    };
+    conf
 }
 
 #[test]
