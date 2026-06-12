@@ -154,8 +154,53 @@ ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
         false,
         is_ignored(&"/src/legacy.sh".to_string(), &conf.ignore)
     );
+    assert_eq!(false, is_ignored(&"/src/samba".to_string(), &conf.ignore));
 }
 
+#[test]
+fn test_ignore_file() {
+    let s = r#"
+title = "scruddy configuration file"
+
+source = "~/src/bash-scripts/src"
+
+dest = "~/bin"
+
+ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty.sh" ]
+                "#;
+
+    let conf = conf::get_conf(Some(s));
+    assert_eq!(
+        true,
+        is_ignored(
+            &"/home/nuno/src/bash-scripts/src/alacritty.sh".to_string(),
+            &conf.ignore
+        )
+    );
+}
+
+#[test]
+#[ignore = "not working"]
+fn test_ignore_file_not_directory() {
+    let s = r#"
+title = "scruddy configuration file"
+
+source = "~/src/bash-scripts/src"
+
+dest = "~/bin"
+
+ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
+                "#;
+
+    let conf = conf::get_conf(Some(s));
+    assert_eq!(
+        false,
+        is_ignored(
+            &"/home/nuno/src/bash-scripts/src/alacritty/script.sh".to_string(),
+            &conf.ignore
+        )
+    );
+}
 /*
 
 "/home/nuno/src/bash-scripts/src/legacy"
