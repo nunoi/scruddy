@@ -82,7 +82,7 @@ fn load_files(path: &String, ignore: &Vec<String>) -> HashMap<String, String> {
         let fname = p.file_name().unwrap().to_str().unwrap().into();
         let fpath = p.parent().unwrap().to_str().unwrap().into();
         // println!("{:?}", file.path().display());
-        if !is_ignored(&fpath, ignore) {
+        if !is_ignored(&p.to_str().unwrap(), ignore) {
             hs.insert(fname, fpath);
         } else {
             println!("Ignoring: {} - {}", fname, fpath);
@@ -91,7 +91,7 @@ fn load_files(path: &String, ignore: &Vec<String>) -> HashMap<String, String> {
     hs
 }
 
-fn is_ignored(s: &String, ignore: &Vec<String>) -> bool {
+fn is_ignored(s: &str, ignore: &Vec<String>) -> bool {
     for i in ignore.iter() {
         if s.contains(i) {
             return true;
@@ -120,6 +120,20 @@ ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
     assert_eq!(
         true,
         is_ignored(&"/src/samba/README.md".to_string(), &conf.ignore)
+    );
+    assert_eq!(
+        true,
+        is_ignored(
+            &"/home/nuno/src/bash-scripts/src/legacy/irexec.sh".to_string(),
+            &conf.ignore
+        )
+    );
+    assert_eq!(
+        true,
+        is_ignored(
+            &"/home/nuno/src/bash-scripts/src/samba/README.md".to_string(),
+            &conf.ignore
+        )
     );
 }
 
