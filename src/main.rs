@@ -5,7 +5,6 @@ use std::path::PathBuf;
 pub mod conf;
 pub mod filedata;
 
-extern crate walkdir;
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
@@ -20,9 +19,9 @@ fn main() {
     let conf = conf::get_conf(None);
     println!("{:?}", conf);
 
-    let src = load_file_data(&conf.source, &conf.ignore);
+    let src = load_files(&conf.source, &conf.ignore);
 
-    let dest = load_file_data(&conf.dest, &conf.ignore);
+    let dest = load_files(&conf.dest, &conf.ignore);
 
     let fdata = merge(src, dest);
 
@@ -30,11 +29,18 @@ fn main() {
 }
 
 fn pretty_print(fdata: BTreeSet<FileData>) {
+    let mut last_path = "".to_string();
     for file in &fdata {
-        println!(
-            "{}/{}\t\t{}-{}-{}",
-            file.path, file.filename, file.insrc, file.indest, file.isexe
-        );
+        if file.path != last_path {
+            println!("{}", file.path);
+            last_path = file.path.clone();
+        }
+        if !file.isdir {
+            println!(
+                "\t{}\t\t{}-{}-{}",
+                file.filename, file.insrc, file.indest, file.isexe
+            );
+        }
     }
 }
 
@@ -69,7 +75,7 @@ fn fill_file_data(name: &String, path: &String, src: bool, dst: bool) -> FileDat
     fd
 }
 
-fn load_file_data(path: &String, ignore: &Vec<String>) -> HashMap<String, String> {
+fn load_files(path: &String, ignore: &Vec<String>) -> HashMap<String, String> {
     let mut hs = HashMap::new();
     for file in WalkDir::new(path).into_iter().filter_map(|file| file.ok()) {
         let p = PathBuf::from(file.path());
