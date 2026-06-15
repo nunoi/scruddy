@@ -33,12 +33,16 @@ pub fn get_conf(cfg_str: Option<&str>) -> Conf {
     conf
 }
 
-#[test]
-fn test_file() {
+#[cfg(test)]
+mod tests {
+    use super::*;
     use config::FileFormat;
-    let c = Config::builder()
-        .add_source(File::from_str(
-            r#"
+
+    #[test]
+    fn test_file() {
+        let c = Config::builder()
+            .add_source(File::from_str(
+                r#"
 title = "scruddy configuration file"
 
 source = "~/src/bash-scripts/src"
@@ -47,25 +51,24 @@ dest = "~/bin"
 
 ignore = ["classdojo"]
                 "#,
-            FileFormat::Toml,
-        ))
-        .build()
-        .unwrap();
+                FileFormat::Toml,
+            ))
+            .build()
+            .unwrap();
 
-    let conf: Conf = c.try_deserialize().unwrap();
-    println!("{:?}", conf);
-    assert_eq!(conf.source, "~/src/bash-scripts/src");
-    assert_eq!(conf.dest, "~/bin");
-    assert_eq!(conf.ignore[0], "classdojo");
-}
+        let conf: Conf = c.try_deserialize().unwrap();
+        println!("{:?}", conf);
+        assert_eq!(conf.source, "~/src/bash-scripts/src");
+        assert_eq!(conf.dest, "~/bin");
+        assert_eq!(conf.ignore[0], "classdojo");
+    }
 
-#[test]
-#[should_panic]
-fn test_file_error_parse() {
-    use config::FileFormat;
-    let c = Config::builder()
-        .add_source(File::from_str(
-            r#"
+    #[test]
+    #[should_panic]
+    fn test_file_error_parse() {
+        let c = Config::builder()
+            .add_source(File::from_str(
+                r#"
 title = "scruddy configuration file"
 
 source = "~/src/bash-scripts/src"
@@ -74,14 +77,14 @@ dest = "~/bin"
 
 igno = ["classdojo"]
                 "#,
-            FileFormat::Toml,
-        ))
-        .build()
-        .unwrap();
+                FileFormat::Toml,
+            ))
+            .build()
+            .unwrap();
 
-    let _conf: Conf = c.try_deserialize().unwrap();
+        let _conf: Conf = c.try_deserialize().unwrap();
+    }
 }
-
 /*
 let config_home =
 var("XDG_CONFIG_HOME").or_else(|_| var("HOME").map(|home| format!("{}/.config", home)));
