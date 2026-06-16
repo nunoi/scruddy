@@ -7,6 +7,6 @@ dest = "/home/nuno/bin"
 #ignore = ["classdojo"]
 ignore = [ "classdojo/",
            "legacy/",
-           "konsole/layouts/",
+#           "konsole/layouts/",
            "samba/"
 ]
