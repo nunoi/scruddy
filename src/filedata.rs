@@ -1,29 +1,27 @@
 use std::{
     cmp::Ordering,
     collections::{BTreeSet, HashMap},
+    fs,
     path::PathBuf,
 };
 
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::conf::Conf;
+use crate::conf::{self, Conf};
 
 #[derive(Debug)]
 pub struct FileData {
     pub filename: String,
-    pub path: String,
-    pub insrc: bool,
-    pub indest: bool,
-    pub isdir: bool,
-    pub islink: bool,
-    pub isexe: bool,
+    pub parent: String,
+    pub path_buf: PathBuf,
+    pub link: Option<String>,
 }
 
 impl Ord for FileData {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.path
-            .cmp(&other.path)
+        self.parent
+            .cmp(&other.parent)
             .then(self.filename.cmp(&other.filename))
     }
 }
@@ -42,63 +40,61 @@ impl PartialEq for FileData {
 
 impl Eq for FileData {}
 
-pub fn get_file_data(conf: Conf) -> BTreeSet<FileData> {
-    let src = load_files(&conf.source, &conf.ignore);
-    let dest = load_files(&conf.dest, &conf.ignore);
-    let fdata = merge(src, dest);
-    fdata
-}
-
-pub fn merge(src: HashMap<String, String>, dest: HashMap<String, String>) -> BTreeSet<FileData> {
-    let mut fdata: BTreeSet<FileData> = BTreeSet::new();
-    for (k, v) in &src {
-        if dest.contains_key(k) {
-            fdata.insert(fill_file_data(k, v, true, true));
-        } else {
-            fdata.insert(fill_file_data(k, v, true, false));
-        }
-    }
-    for (k, v) in &dest {
-        if !src.contains_key(k) {
-            fdata.insert(fill_file_data(k, v, false, true));
-        }
-    }
-    fdata
-}
-
-fn fill_file_data(name: &String, path: &String, src: bool, dst: bool) -> FileData {
-    let f = PathBuf::from(path).join(name);
-    let fd = FileData {
-        filename: name.to_string(),
-        path: path.to_string(),
-        insrc: src,
-        indest: dst,
-        isdir: f.is_dir(),
-        islink: f.is_symlink(),
-        isexe: f.is_executable(),
-    };
-    fd
-}
-
-fn load_files(path: &String, ignore: &Vec<String>) -> HashMap<String, String> {
-    let mut hs = HashMap::new();
-    for file in WalkDir::new(path)
+pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
+    let mut fdata = BTreeSet::new();
+    for file in WalkDir::new(&conf.source)
         .sort_by_file_name()
         .min_depth(1)
+        .max_depth(2)
         .into_iter()
         .filter_map(|file| file.ok())
     {
         let p = PathBuf::from(file.path());
-        let fname = p.file_name().unwrap().to_str().unwrap().into();
-        let fpath = p.parent().unwrap().to_str().unwrap().into();
-        println!("{:?}", file.path().display());
-        if !is_ignored(&p.to_str().unwrap(), ignore) {
-            hs.insert(fname, fpath);
+        if !p.is_executable() {
+            continue;
+        }
+        let l = get_link(&p.to_str().unwrap(), &conf.dest);
+        let fname = p.file_name().unwrap().to_str().unwrap();
+        let fpath = p.parent().unwrap().to_str().unwrap();
+        let fd = FileData {
+            filename: fname.to_string(),
+            parent: fpath.to_string(),
+            path_buf: p,
+            link: l,
+        };
+        // println!("{:?}", fd);
+        if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
+            fdata.insert(fd);
         } else {
             // println!("Ignoring: {} - {}", fname, fpath);
         }
     }
-    hs
+    fdata
+}
+
+fn get_link(s: &str, dir: &str) -> Option<String> {
+    for file in WalkDir::new(dir)
+        .sort_by_file_name()
+        .min_depth(1)
+        .max_depth(1)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|file| file.ok())
+    {
+        // println!("{:?}", file.path().display());
+        if file.path_is_symlink() {
+            let ss: String = fs::read_link(file.path().to_str().unwrap())
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .into();
+            if &s == &ss {
+                // println!("src: {:?} - dest: {:?}", &s, &ss);
+                return Some(ss);
+            }
+        }
+    }
+    return None;
 }
 
 fn is_ignored(s: &str, ignore: &Vec<String>) -> bool {
@@ -113,15 +109,12 @@ fn is_ignored(s: &str, ignore: &Vec<String>) -> bool {
 pub fn pretty_print(fdata: BTreeSet<FileData>) {
     let mut last_path = "".to_string();
     for file in &fdata {
-        if file.path != last_path {
-            println!("{}", file.path);
-            last_path = file.path.clone();
+        if file.parent != last_path {
+            println!("{}", file.parent);
+            last_path = file.parent.clone();
         }
-        if !file.isdir {
-            println!(
-                "\t{}\t\t{}-{}-{}",
-                file.filename, file.insrc, file.indest, file.isexe
-            );
+        if !file.path_buf.is_dir() {
+            println!("\t{} -> {:?}", file.filename, file.link);
         }
     }
 }
