@@ -1,28 +1,35 @@
 use std::collections::BTreeSet;
+use std::os::unix::fs;
 
 use crossterm::event::{self, KeyCode};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{List, ListDirection, ListItem, ListState};
+use ratatui::widgets::{Block, Clear, List, ListDirection, ListItem, ListState, Paragraph};
 
-use crate::filedata::FileData;
+use crate::conf;
+use crate::filedata::{self, FileData};
 
 const BOXTICK: &str = "    ☑ ";
 const BOXEMPTY: &str = "    ☐ ";
 
-pub fn run(fdata: BTreeSet<FileData>) -> color_eyre::Result<()> {
+pub fn run() -> color_eyre::Result<()> {
     color_eyre::install()?;
 
+    let mut show_popup = false;
+
+    let conf = conf::get_conf(None);
+    let fdata = filedata::load_files(&conf);
     let mut list_state = ListState::default().with_selected(Some(0));
     ratatui::run(|terminal| {
         loop {
-            terminal.draw(|frame| render(frame, &mut list_state, &fdata))?;
+            terminal.draw(|frame| render(frame, &mut list_state, &fdata, show_popup))?;
             if let Some(key) = event::read()?.as_key_press_event() {
                 match key.code {
                     KeyCode::Char('j') | KeyCode::Down => list_state.select_next(),
                     KeyCode::Char('k') | KeyCode::Up => list_state.select_previous(),
+                    KeyCode::Char(' ') => show_popup = !show_popup,
                     KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
                     _ => {}
                 }
@@ -31,8 +38,19 @@ pub fn run(fdata: BTreeSet<FileData>) -> color_eyre::Result<()> {
     })
 }
 
+fn make_link() {
+    // fs::symlink(original_path, link_path)
+    // fs::symlink("a.txt", "b.txt").unwrap();
+}
+
 /// Render the UI with various lists.
-fn render(frame: &mut Frame, list_state: &mut ListState, fdata: &BTreeSet<FileData>) {
+fn render(
+    frame: &mut Frame,
+    list_state: &mut ListState,
+    fdata: &BTreeSet<FileData>,
+    show_popup: bool,
+) {
+    let area = frame.area();
     let constraints = [Constraint::Length(1), Constraint::Fill(1)];
     let layout = Layout::vertical(constraints).spacing(1);
     let [top, first] = frame.area().layout(&layout);
@@ -45,6 +63,17 @@ fn render(frame: &mut Frame, list_state: &mut ListState, fdata: &BTreeSet<FileDa
 
     render_list(frame, first, list_state, fdata);
     // render_bottom_list(frame, second);
+    if show_popup {
+        let popup_block = Block::bordered().title("Popup");
+        let centered_area = area.centered(Constraint::Percentage(60), Constraint::Percentage(20));
+        // clears out any background in the area before rendering the popup
+        frame.render_widget(Clear, centered_area);
+        let paragraph = Paragraph::new("Lorem ipsum").block(popup_block);
+        frame.render_widget(paragraph, centered_area);
+        // another solution is to use the inner area of the block
+        // let inner_area = popup_block.inner(centered_area);
+        // frame.render_widget(your_widget, inner_area);
+    }
 }
 
 /// Render a list.

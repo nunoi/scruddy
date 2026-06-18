@@ -23,5 +23,5 @@ fn main() {
         exit(0);
     }
     println!("MODE: Ratatui mode.");
-    let _ = run(fdata);
+    let _ = run();
 }
