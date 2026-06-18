@@ -28,8 +28,3 @@ fn main() {
     }
     println!("MODE: Ratatui mode.");
 }
-
-/*
-/home/nuno/bin/polychromatic-tray-applet.sh
-/home/nuno/src/bash-scripts/src/polychromatic/polychromatic-tray-applet.sh
-*/

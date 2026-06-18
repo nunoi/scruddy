@@ -1,14 +1,9 @@
-use std::{
-    cmp::Ordering,
-    collections::{BTreeSet, HashMap},
-    fs,
-    path::PathBuf,
-};
+use std::{cmp::Ordering, collections::BTreeSet, fs, path::PathBuf};
 
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::conf::{self, Conf};
+use crate::conf::Conf;
 
 #[derive(Debug)]
 pub struct FileData {
@@ -53,14 +48,14 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         if !p.is_executable() {
             continue;
         }
-        let l = get_link(&p.to_str().unwrap(), &conf.dest);
+        let lnk = get_link(&p.to_str().unwrap(), &conf.dest);
         let fname = p.file_name().unwrap().to_str().unwrap();
         let fpath = p.parent().unwrap().to_str().unwrap();
         let fd = FileData {
             filename: fname.to_string(),
             parent: fpath.to_string(),
             path_buf: p,
-            link: l,
+            link: lnk,
         };
         // println!("{:?}", fd);
         if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
@@ -72,8 +67,8 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     fdata
 }
 
-fn get_link(s: &str, dir: &str) -> Option<String> {
-    for file in WalkDir::new(dir)
+fn get_link(fname: &str, dest: &str) -> Option<String> {
+    for file in WalkDir::new(dest)
         .sort_by_file_name()
         .min_depth(1)
         .max_depth(1)
@@ -83,23 +78,23 @@ fn get_link(s: &str, dir: &str) -> Option<String> {
     {
         // println!("{:?}", file.path().display());
         if file.path_is_symlink() {
-            let ss: String = fs::read_link(file.path().to_str().unwrap())
+            let symlink: String = fs::read_link(file.path().to_str().unwrap())
                 .unwrap()
                 .to_str()
                 .unwrap()
                 .into();
-            if &s == &ss {
+            if &fname == &symlink {
                 // println!("src: {:?} - dest: {:?}", &s, &ss);
-                return Some(ss);
+                return Some(symlink);
             }
         }
     }
     return None;
 }
 
-fn is_ignored(s: &str, ignore: &Vec<String>) -> bool {
+fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     for i in ignore.iter() {
-        if s.contains(i) {
+        if fname.contains(i) {
             return true;
         }
     }
@@ -233,6 +228,11 @@ ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
         );
     }
 }
+
+/*
+/home/nuno/bin/polychromatic-tray-applet.sh
+/home/nuno/src/bash-scripts/src/polychromatic/polychromatic-tray-applet.sh
+*/
 
 /*
 
