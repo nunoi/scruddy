@@ -8,7 +8,7 @@ pub mod filedata;
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() > 1 {
-        println!("MODE: TUI disabled.");
+        println!("MODE: no TUI mode.");
         let path = env::current_dir().unwrap();
         println!("The current directory is {}", path.display());
         // Ok(());
@@ -23,9 +23,10 @@ fn main() {
         // filedata::pretty_print(fdata);
         // filedata::is_linked(&fdata.last().unwrap().filename, &conf.dest);
 
+        filedata::pretty_print(fdata);
         exit(0);
     }
-    println!("MODE: Ratatui enabled.");
+    println!("MODE: Ratatui mode.");
 }
 
 /*

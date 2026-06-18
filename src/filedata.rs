@@ -50,6 +50,9 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         .filter_map(|file| file.ok())
     {
         let p = PathBuf::from(file.path());
+        if !p.is_executable() {
+            continue;
+        }
         let l = get_link(&p.to_str().unwrap(), &conf.dest);
         let fname = p.file_name().unwrap().to_str().unwrap();
         let fpath = p.parent().unwrap().to_str().unwrap();
@@ -57,7 +60,7 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
             filename: fname.to_string(),
             parent: fpath.to_string(),
             path_buf: p,
-            link: None,
+            link: l,
         };
         // println!("{:?}", fd);
         if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
@@ -69,7 +72,7 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     fdata
 }
 
-fn get_link(s: &str, dir: &str) -> String {
+fn get_link(s: &str, dir: &str) -> Option<String> {
     for file in WalkDir::new(dir)
         .sort_by_file_name()
         .min_depth(1)
@@ -80,17 +83,18 @@ fn get_link(s: &str, dir: &str) -> String {
     {
         // println!("{:?}", file.path().display());
         if file.path_is_symlink() {
-            let ss: &str = fs::read_link(file.path().to_str().unwrap())
+            let ss: String = fs::read_link(file.path().to_str().unwrap())
                 .unwrap()
                 .to_str()
                 .unwrap()
                 .into();
             if &s == &ss {
-                println!("src: {:?} - dest: {:?}", &s, &ss);
+                // println!("src: {:?} - dest: {:?}", &s, &ss);
+                return Some(ss);
             }
         }
     }
-    return "".into();
+    return None;
 }
 
 fn is_ignored(s: &str, ignore: &Vec<String>) -> bool {
@@ -110,7 +114,7 @@ pub fn pretty_print(fdata: BTreeSet<FileData>) {
             last_path = file.parent.clone();
         }
         if !file.path_buf.is_dir() {
-            println!("\t{}", file.filename);
+            println!("\t{} -> {:?}", file.filename, file.link);
         }
     }
 }
