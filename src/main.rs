@@ -1,30 +1,27 @@
 // use std::collections::{BTreeSet, HashMap};
 use std::{env, process::exit};
 
+use crate::ui::run;
+
 pub mod conf;
 pub mod filedata;
+pub mod ui;
 
 // fn main() -> io::Result<()> {
 fn main() {
     let args: Vec<String> = env::args().collect();
+    let conf = conf::get_conf(None);
+    let fdata = filedata::load_files(&conf);
+
     if args.len() > 1 {
         println!("MODE: no TUI mode.");
         let path = env::current_dir().unwrap();
         println!("The current directory is {}", path.display());
-        // Ok(());
-
-        let conf = conf::get_conf(None);
-        // println!("{:?}", conf);
-
-        let fdata = filedata::load_files(&conf);
-
-        // println!("{:?}", fdata);
-
-        // filedata::pretty_print(fdata);
-        // filedata::is_linked(&fdata.last().unwrap().filename, &conf.dest);
-
+        println!("The source directory is {}", conf.source);
+        println!("The destination directory is {}", conf.dest);
         filedata::pretty_print(fdata);
         exit(0);
     }
     println!("MODE: Ratatui mode.");
+    let _ = run(fdata);
 }
