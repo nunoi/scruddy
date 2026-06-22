@@ -11,6 +11,7 @@ pub struct FileData {
     pub parent: String,
     pub path_buf: PathBuf,
     pub link: Option<String>,
+    pub is_dir: bool,
 }
 
 impl Ord for FileData {
@@ -48,17 +49,30 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         if !p.is_executable() {
             continue;
         }
+        let mut last_path = "".to_string();
         let lnk = get_link(&p.to_str().unwrap(), &conf.dest);
         let fname = p.file_name().unwrap().to_str().unwrap();
         let fpath = p.parent().unwrap().to_str().unwrap();
+        let d = p.to_str().unwrap();
         let fd = FileData {
             filename: fname.to_string(),
             parent: fpath.to_string(),
-            path_buf: p,
+            path_buf: p.clone(),
             link: lnk,
+            is_dir: false,
         };
         // println!("{:?}", fd);
         if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
+            if last_path != d {
+                last_path = d.to_string();
+                fdata.insert(FileData {
+                    filename: "".to_string(),
+                    parent: fpath.to_string(),
+                    path_buf: PathBuf::default(),
+                    link: None,
+                    is_dir: true,
+                });
+            }
             fdata.insert(fd);
         } else {
             // println!("Ignoring: {} - {}", fname, fpath);
