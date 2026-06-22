@@ -1,142 +1,281 @@
-use std::collections::BTreeSet;
+use std::error::Error;
 use std::os::unix::fs;
 
-use crossterm::event::{self, KeyCode};
-use ratatui::Frame;
+use crossterm::event::{self, KeyCode, KeyEvent};
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::palette::tailwind::{BLUE, GREEN, SLATE};
 use ratatui::style::{Color, Modifier, Style, Stylize};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, List, ListDirection, ListItem, ListState, Paragraph};
+use ratatui::text::Line;
+use ratatui::widgets::{
+    Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
+    StatefulWidget, Widget, Wrap,
+};
+use ratatui::{DefaultTerminal, symbols};
 
-use crate::conf;
+use crate::conf::{self, Conf};
 use crate::filedata::{self, FileData};
+
+const TODO_HEADER_STYLE: Style = Style::new().fg(SLATE.c100).bg(BLUE.c800);
+const NORMAL_ROW_BG: Color = SLATE.c950;
+const ALT_ROW_BG_COLOR: Color = SLATE.c900;
+const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
+const TEXT_FG_COLOR: Color = SLATE.c200;
+const TEXT_FG_DIR_COLOR: Color = BLUE.c500;
+const COMPLETED_TEXT_FG_COLOR: Color = GREEN.c500;
 
 const BOXTICK: &str = "    ☑ ";
 const BOXEMPTY: &str = "    ☐ ";
 
-pub fn run() -> color_eyre::Result<()> {
-    color_eyre::install()?;
+pub struct App {
+    should_exit: bool,
+    file_list: FileList,
+}
 
-    let mut show_popup = false;
+struct FileList {
+    items: Vec<FileData>,
+    state: ListState,
+}
 
-    let conf = conf::get_conf(None);
-    let fdata = filedata::load_files(&conf);
-    let mut list_state = ListState::default().with_selected(Some(0));
-    ratatui::run(|terminal| {
-        loop {
-            terminal.draw(|frame| render(frame, &mut list_state, &fdata, show_popup))?;
+impl Default for App {
+    fn default() -> Self {
+        let conf = conf::get_conf(None);
+        let fdata = filedata::load_files(&conf);
+        let mut fdlist: Vec<FileData> = Vec::new();
+        for f in fdata {
+            fdlist.push(f);
+        }
+        Self {
+            should_exit: false,
+            file_list: FileList {
+                items: fdlist,
+                state: ListState::default().with_selected(Some(1)),
+            },
+        }
+    }
+}
+
+impl App {
+    pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
+        while !self.should_exit {
+            terminal.draw(|frame| frame.render_widget(&mut self, frame.area()))?;
             if let Some(key) = event::read()?.as_key_press_event() {
-                match key.code {
-                    KeyCode::Char('j') | KeyCode::Down => list_state.select_next(),
-                    KeyCode::Char('k') | KeyCode::Up => list_state.select_previous(),
-                    KeyCode::Char(' ') => show_popup = !show_popup,
-                    KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
-                    _ => {}
-                }
+                self.handle_key(key);
             }
         }
-    })
-}
+        Ok(())
+    }
 
-fn make_link() {
-    // fs::symlink(original_path, link_path)
-    // fs::symlink("a.txt", "b.txt").unwrap();
-}
+    fn handle_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => self.should_exit = true,
+            KeyCode::Char('h') | KeyCode::Left => self.select_none(),
+            KeyCode::Char('j') | KeyCode::Down => self.select_next(),
+            KeyCode::Char('k') | KeyCode::Up => self.select_previous(),
+            KeyCode::Char('g') | KeyCode::Home => self.select_first(),
+            KeyCode::Char('G') | KeyCode::End => self.select_last(),
+            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => {
+                self.toggle_status();
+            }
+            _ => {}
+        }
+    }
 
-/// Render the UI with various lists.
-fn render(
-    frame: &mut Frame,
-    list_state: &mut ListState,
-    fdata: &BTreeSet<FileData>,
-    show_popup: bool,
-) {
-    let area = frame.area();
-    let constraints = [Constraint::Length(1), Constraint::Fill(1)];
-    let layout = Layout::vertical(constraints).spacing(1);
-    let [top, first] = frame.area().layout(&layout);
+    const fn select_none(&mut self) {
+        self.file_list.state.select(None);
+    }
 
-    let title = Line::from_iter([
-        Span::from("List Widget").bold(),
-        Span::from(" (Press 'q' to quit and arrow keys to navigate)"),
-    ]);
-    frame.render_widget(title.centered(), top);
+    fn select_next(&mut self) {
+        if self.file_list.items.is_empty() {
+            return;
+        }
 
-    render_list(frame, first, list_state, fdata);
-    // render_bottom_list(frame, second);
-    if show_popup {
-        let popup_block = Block::bordered().title("Popup");
-        let centered_area = area.centered(Constraint::Percentage(60), Constraint::Percentage(20));
-        // clears out any background in the area before rendering the popup
-        frame.render_widget(Clear, centered_area);
-        let paragraph = Paragraph::new("Lorem ipsum").block(popup_block);
-        frame.render_widget(paragraph, centered_area);
-        // another solution is to use the inner area of the block
-        // let inner_area = popup_block.inner(centered_area);
-        // frame.render_widget(your_widget, inner_area);
+        let current = self.file_list.state.selected().unwrap_or(0);
+        let mut next = current;
+
+        loop {
+            next = if next >= self.file_list.items.len() - 1 {
+                0
+            } else {
+                next + 1
+            };
+
+            if !self.file_list.items[next].is_dir || next == current {
+                break;
+            }
+        }
+        self.file_list.state.select(Some(next));
+    }
+
+    fn select_previous(&mut self) {
+        if self.file_list.items.is_empty() {
+            return;
+        }
+
+        let current = self.file_list.state.selected().unwrap_or(0);
+        let mut previous = current;
+
+        loop {
+            previous = if previous <= 0 {
+                self.file_list.items.len() - 1
+            } else {
+                previous - 1
+            };
+
+            if !self.file_list.items[previous].is_dir || previous == current {
+                break;
+            }
+        }
+        self.file_list.state.select(Some(previous));
+    }
+
+    fn select_first(&mut self) {
+        self.file_list.state.select_first();
+    }
+
+    fn select_last(&mut self) {
+        self.file_list.state.select_last();
+    }
+
+    fn skip_dir(&mut self) -> bool {
+        if let Some(i) = self.file_list.state.selected() {
+            return self.file_list.items[i].is_dir;
+        }
+        false
+    }
+
+    /// Changes the status of the selected list item
+    fn toggle_status(&mut self) {
+        if let Some(i) = self.file_list.state.selected() {
+            self.file_list.items[i].link = match &self.file_list.items[i].link {
+                Some(_lnk) => None,
+                None => Some("link".to_string()),
+            }
+        }
     }
 }
 
-/// Render a list.
-pub fn render_list(
-    frame: &mut Frame,
-    area: Rect,
-    list_state: &mut ListState,
-    fdata: &BTreeSet<FileData>,
-) {
-    let items = get_items(fdata);
-    let list = List::new(items)
-        // .style(Color::White)
-        .highlight_style(Modifier::REVERSED)
-        .highlight_symbol("> ");
+impl Widget for &mut App {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let main_layout = Layout::vertical([
+            Constraint::Length(2),
+            Constraint::Fill(1),
+            Constraint::Length(1),
+        ]);
+        let [header_area, content_area, footer_area] = area.layout(&main_layout);
 
-    frame.render_stateful_widget(list, area, list_state);
-}
+        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Fill(1)]);
+        let [list_area, item_area] = content_area.layout(&content_layout);
 
-fn get_items(fdata: &BTreeSet<FileData>) -> Vec<ListItem<'_>> {
-    let mut items: Vec<ListItem> = Vec::new();
-    let mut last_path = "".to_string();
-    for f in fdata {
-        if f.parent != last_path {
-            let i = ListItem::new(f.parent.clone()).blue();
-            items.push(i);
-            last_path = f.parent.clone();
-        }
-        match &f.link {
-            Some(_lnk) => {
-                let i = ListItem::new(BOXTICK.to_string() + &f.filename).green();
-                items.push(i);
-            }
-            None => {
-                let i = ListItem::new(BOXEMPTY.to_string() + &f.filename).gray();
-                items.push(i);
-            }
-        }
+        App::render_header(header_area, buf);
+        App::render_footer(footer_area, buf);
+        self.render_list(list_area, buf);
+        self.render_selected_item(item_area, buf);
     }
-    items
 }
 
-/// Render a bottom-to-top list.
-pub fn render_bottom_list(frame: &mut Frame, area: Rect) {
-    let items = [
-        "[Remy]: I'm building one now.\nIt even supports multiline text!",
-        "[Gusteau]: With enough passion, yes.",
-        "[Remy]: But can anyone build a TUI in Rust?",
-        "[Gusteau]: Anyone can cook!",
-    ];
-    let list = List::new(items)
-        .style(Color::White)
-        .highlight_style(Style::new().yellow().italic())
-        .highlight_symbol("> ".red())
-        .scroll_padding(1)
-        .direction(ListDirection::BottomToTop)
-        .repeat_highlight_symbol(true);
+/// Rendering logic for the app
+impl App {
+    fn render_header(area: Rect, buf: &mut Buffer) {
+        Paragraph::new("Ratatui Todo List Example")
+            .bold()
+            .centered()
+            .render(area, buf);
+    }
 
-    let mut state = ListState::default();
-    state.select_first();
+    fn render_footer(area: Rect, buf: &mut Buffer) {
+        Paragraph::new("Use ↓↑ to move, ← to unselect, → to change status, g/G to go top/bottom.")
+            .centered()
+            .render(area, buf);
+    }
 
-    frame.render_stateful_widget(list, area, &mut state);
+    fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
+        let block = Block::new()
+            .title(Line::raw("TODO List").centered())
+            .borders(Borders::TOP)
+            .border_set(symbols::border::EMPTY)
+            .border_style(TODO_HEADER_STYLE)
+            .bg(NORMAL_ROW_BG);
+
+        // Iterate through all elements in the `items` and stylize them.
+        let items: Vec<ListItem> = self
+            .file_list
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, file_item)| {
+                let color = alternate_colors(i);
+                ListItem::from(file_item).bg(color)
+            })
+            .collect();
+
+        // Create a List from all list items and highlight the currently selected one
+        let list = List::new(items)
+            .block(block)
+            .highlight_style(SELECTED_STYLE)
+            .highlight_symbol(">")
+            .highlight_spacing(HighlightSpacing::Always);
+
+        // We need to disambiguate this trait method as both `Widget` and `StatefulWidget` share the
+        // same method name `render`.
+        StatefulWidget::render(list, area, buf, &mut self.file_list.state);
+    }
+
+    fn render_selected_item(&self, area: Rect, buf: &mut Buffer) {
+        // We get the info depending on the item's state.
+        let info = if let Some(i) = self.file_list.state.selected() {
+            match &self.file_list.items[i].link {
+                Some(_lnk) => format!("✓ DONE: {:?}", self.file_list.items[i].path_buf.to_str()),
+                None => format!("☐ TODO: {:?}", self.file_list.items[i].path_buf.to_str()),
+            }
+        } else {
+            "Nothing selected...".to_string()
+        };
+
+        // We show the list item's info under the list in this paragraph
+        let block = Block::new()
+            .title(Line::raw("TODO Info").centered())
+            .borders(Borders::TOP)
+            .border_set(symbols::border::EMPTY)
+            .border_style(TODO_HEADER_STYLE)
+            .bg(NORMAL_ROW_BG)
+            .padding(Padding::horizontal(1));
+
+        // We can now render the item info
+        Paragraph::new(info)
+            .block(block)
+            .fg(TEXT_FG_COLOR)
+            .wrap(Wrap { trim: false })
+            .render(area, buf);
+    }
 }
 
+const fn alternate_colors(i: usize) -> Color {
+    if i.is_multiple_of(2) {
+        NORMAL_ROW_BG
+    } else {
+        ALT_ROW_BG_COLOR
+    }
+}
+
+impl From<&FileData> for ListItem<'_> {
+    fn from(value: &FileData) -> Self {
+        if value.is_dir {
+            return ListItem::new(Line::styled(format!("{}", value.parent), TEXT_FG_DIR_COLOR));
+        }
+        let line = match &value.link {
+            None => Line::styled(
+                format!("   ☐ {}", value.path_buf.to_str().unwrap()),
+                TEXT_FG_COLOR,
+            ),
+            Some(_lnk) => Line::styled(
+                format!("   ✓ {}", value.path_buf.to_str().unwrap()),
+                COMPLETED_TEXT_FG_COLOR,
+            ),
+        };
+        ListItem::new(line)
+    }
+}
 /*
 
 ☑ (Standard check in box)

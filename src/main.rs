@@ -1,8 +1,6 @@
 // use std::collections::{BTreeSet, HashMap};
 use std::{env, process::exit};
 
-use crate::ui::run;
-
 pub mod conf;
 pub mod filedata;
 pub mod ui;
@@ -23,5 +21,5 @@ fn main() {
         exit(0);
     }
     println!("MODE: Ratatui mode.");
-    let _ = run();
+    ratatui::run(|terminal| ui::App::default().run(terminal));
 }
