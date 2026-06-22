@@ -137,13 +137,6 @@ impl App {
         self.file_list.state.select_last();
     }
 
-    fn skip_dir(&mut self) -> bool {
-        if let Some(i) = self.file_list.state.selected() {
-            return self.file_list.items[i].is_dir;
-        }
-        false
-    }
-
     /// Changes the status of the selected list item
     fn toggle_status(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
