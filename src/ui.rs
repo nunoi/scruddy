@@ -1,12 +1,11 @@
 use std::error::Error;
-use std::os::unix::fs;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::palette::tailwind::{BLUE, GREEN, SLATE};
+use ratatui::style::palette::tailwind::{BLUE, CYAN, GREEN, SLATE};
 use ratatui::style::{Color, Modifier, Style, Stylize};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
     StatefulWidget, Widget, Wrap,
@@ -22,10 +21,8 @@ const ALT_ROW_BG_COLOR: Color = SLATE.c900;
 const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
 const TEXT_FG_COLOR: Color = SLATE.c200;
 const TEXT_FG_DIR_COLOR: Color = BLUE.c500;
+const TEXT_BG_LINK_COLOR: Color = CYAN.c900;
 const COMPLETED_TEXT_FG_COLOR: Color = GREEN.c500;
-
-const BOXTICK: &str = "    ☑ ";
-const BOXEMPTY: &str = "    ☐ ";
 
 pub struct App {
     conf: Conf,
@@ -175,7 +172,7 @@ impl Widget for &mut App {
         ]);
         let [header_area, content_area, footer_area] = area.layout(&main_layout);
 
-        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Fill(1)]);
+        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]);
         let [list_area, item_area] = content_area.layout(&content_layout);
 
         App::render_header(header_area, buf);
@@ -188,7 +185,7 @@ impl Widget for &mut App {
 /// Rendering logic for the app
 impl App {
     fn render_header(area: Rect, buf: &mut Buffer) {
-        Paragraph::new("Ratatui Todo List Example")
+        Paragraph::new("scruddy - a friendly scruffy script buddy")
             .bold()
             .centered()
             .render(area, buf);
@@ -202,7 +199,7 @@ impl App {
 
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
         let block = Block::new()
-            .title(Line::raw("TODO List").centered())
+            .title(Line::raw("Script directory").centered())
             .borders(Borders::TOP)
             .border_set(symbols::border::EMPTY)
             .border_style(TODO_HEADER_STYLE)
@@ -234,21 +231,47 @@ impl App {
 
     fn render_selected_item(&self, area: Rect, buf: &mut Buffer) {
         // We get the info depending on the item's state.
+        /*
+                let info = if let Some(i) = self.file_list.state.selected() {
+                    match &self.file_list.items[i].link {
+                        Some(lnk) => format!(
+                            "Linked from {}/{} -> {}",
+                            self.conf.dest, self.file_list.items[i].filename, lnk
+                        ),
+                        None => format!("File not linked from {}", self.conf.dest),
+                    }
+                } else {
+                    "Nothing selected...".to_string()
+                };
+        */
         let info = if let Some(i) = self.file_list.state.selected() {
             match &self.file_list.items[i].link {
-                Some(lnk) => format!(
-                    "Linked from {}/{} -> {}",
-                    self.conf.dest, self.file_list.items[i].filename, lnk
-                ),
-                None => format!("File not linked from {}", self.conf.dest),
+                Some(lnk) => Line::from(vec![
+                    Span::styled(
+                        self.conf.dest.clone(),
+                        Style::default().bg(TEXT_BG_LINK_COLOR),
+                    ),
+                    Span::styled(" -> ", Style::default().bg(TEXT_BG_LINK_COLOR)),
+                    Span::styled(
+                        self.file_list.items[i].filename.clone(),
+                        Style::default().bg(TEXT_BG_LINK_COLOR),
+                    ),
+                    Span::styled(lnk.clone(), Style::default().bg(TEXT_BG_LINK_COLOR)),
+                ]),
+                None => Line::from(vec![
+                    Span::styled("No link exists in ", Style::default()),
+                    Span::styled(self.conf.dest.to_string(), Style::default()),
+                ]),
             }
         } else {
-            "Nothing selected...".to_string()
+            Line::from(Span::styled("Nothing selected...", Style::default()))
         };
+
+        let text = Text::from(vec![Line::from("Link:"), info]);
 
         // We show the list item's info under the list in this paragraph
         let block = Block::new()
-            .title(Line::raw("TODO Info").centered())
+            .title(Line::raw("Info").centered())
             .borders(Borders::TOP)
             .border_set(symbols::border::EMPTY)
             .border_style(TODO_HEADER_STYLE)
@@ -256,9 +279,9 @@ impl App {
             .padding(Padding::horizontal(1));
 
         // We can now render the item info
-        Paragraph::new(info)
+        Paragraph::new(text)
             .block(block)
-            .fg(TEXT_FG_COLOR)
+            //.fg(TEXT_FG_LINK_COLOR)
             .wrap(Wrap { trim: false })
             .render(area, buf);
     }

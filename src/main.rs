@@ -31,5 +31,5 @@ fn main() {
         exit(0);
     }
     println!("MODE: Ratatui mode.");
-    ratatui::run(|terminal| ui::App::default().run(terminal));
+    let _ = ratatui::run(|terminal| ui::App::default().run(terminal));
 }
