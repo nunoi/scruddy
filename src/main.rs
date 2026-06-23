@@ -7,6 +7,16 @@ pub mod ui;
 
 // fn main() -> io::Result<()> {
 fn main() {
+    let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
+    let be_quiet = true;
+
+    stderrlog::new()
+        .module(module_path!())
+        .quiet(be_quiet)
+        .verbosity(verbose_level)
+        .init()
+        .unwrap();
+
     let args: Vec<String> = env::args().collect();
     let conf = conf::get_conf(None);
     let fdata = filedata::load_files(&conf);

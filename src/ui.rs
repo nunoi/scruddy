@@ -14,7 +14,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 
 use crate::conf::{self, Conf};
-use crate::filedata::{self, FileData};
+use crate::filedata::{self, FileData, make_link, remove_link};
 
 const TODO_HEADER_STYLE: Style = Style::new().fg(SLATE.c100).bg(BLUE.c800);
 const NORMAL_ROW_BG: Color = SLATE.c950;
@@ -28,6 +28,7 @@ const BOXTICK: &str = "    ☑ ";
 const BOXEMPTY: &str = "    ☐ ";
 
 pub struct App {
+    conf: Conf,
     should_exit: bool,
     file_list: FileList,
 }
@@ -46,6 +47,7 @@ impl Default for App {
             fdlist.push(f);
         }
         Self {
+            conf: conf,
             should_exit: false,
             file_list: FileList {
                 items: fdlist,
@@ -75,7 +77,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => {
-                self.toggle_status();
+                self.toggle_link();
             }
             _ => {}
         }
@@ -138,11 +140,27 @@ impl App {
     }
 
     /// Changes the status of the selected list item
-    fn toggle_status(&mut self) {
+    fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
             self.file_list.items[i].link = match &self.file_list.items[i].link {
-                Some(_lnk) => None,
-                None => Some("link".to_string()),
+                Some(lnk) => {
+                    let mut lname = self.conf.dest.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    remove_link(lname);
+                    None
+                } // TODO: remove link
+                None => {
+                    let mut lname = self.conf.dest.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    if let Some(lname) = make_link(self.file_list.items[i].path_buf.clone(), lname)
+                    {
+                        Some(lname)
+                    } else {
+                        None
+                    }
+                }
             }
         }
     }
@@ -218,8 +236,11 @@ impl App {
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
             match &self.file_list.items[i].link {
-                Some(_lnk) => format!("✓ DONE: {:?}", self.file_list.items[i].path_buf.to_str()),
-                None => format!("☐ TODO: {:?}", self.file_list.items[i].path_buf.to_str()),
+                Some(lnk) => format!(
+                    "Linked from {}/{} -> {}",
+                    self.conf.dest, self.file_list.items[i].filename, lnk
+                ),
+                None => format!("File not linked from {}", self.conf.dest),
             }
         } else {
             "Nothing selected...".to_string()

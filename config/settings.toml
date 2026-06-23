@@ -2,7 +2,7 @@ title = "scruddy configuration file"
 
 source = "/home/nuno/src/bash-scripts/src"
 
-dest = "/home/nuno/bin"
+dest = "/home/nuno/tmp/scruddy"
 
 #ignore = ["classdojo"]
 ignore = [ "classdojo/",

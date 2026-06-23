@@ -1,6 +1,10 @@
-use std::{cmp::Ordering, collections::BTreeSet, fs, path::PathBuf};
+use std::os::unix::fs;
+use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
+use std::{default, result};
 
+use color_eyre::eyre::{Error, Ok};
 use is_executable::IsExecutable;
+use log::error;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
@@ -92,7 +96,7 @@ fn get_link(fname: &str, dest: &str) -> Option<String> {
     {
         // println!("{:?}", file.path().display());
         if file.path_is_symlink() {
-            let symlink: String = fs::read_link(file.path().to_str().unwrap())
+            let symlink: String = std::fs::read_link(file.path().to_str().unwrap())
                 .unwrap()
                 .to_str()
                 .unwrap()
@@ -113,6 +117,24 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
         }
     }
     false
+}
+
+pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
+    let t = target.to_str().unwrap();
+    match fs::symlink(t, &lname) {
+        std::result::Result::Ok(_a) => Some(lname),
+        Err(e) => {
+            error!("{}", e.to_string());
+            return None;
+        }
+    }
+}
+
+pub fn remove_link(lname: String) {
+    match std::fs::remove_file(&lname) {
+        std::result::Result::Ok(_a) => (),
+        Err(e) => error!("{}", e.to_string()),
+    }
 }
 
 pub fn pretty_print(fdata: BTreeSet<FileData>) {
