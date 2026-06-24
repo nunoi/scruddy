@@ -3,7 +3,7 @@ use std::error::Error;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::palette::tailwind::{BLUE, CYAN, GREEN, SLATE};
+use ratatui::style::palette::tailwind::{BLUE, CYAN, GREEN, RED, SLATE};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
@@ -13,7 +13,8 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 
 use crate::conf::{self, Conf};
-use crate::filedata::{self, FileData, make_link, remove_link};
+use crate::filedata::{self, FileData};
+use crate::utils::{self, LinkData};
 
 const TODO_HEADER_STYLE: Style = Style::new().fg(SLATE.c100).bg(BLUE.c800);
 const NORMAL_ROW_BG: Color = SLATE.c950;
@@ -21,6 +22,7 @@ const ALT_ROW_BG_COLOR: Color = SLATE.c900;
 const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
 const TEXT_FG_COLOR: Color = SLATE.c200;
 const TEXT_FG_DIR_COLOR: Color = BLUE.c500;
+const TEXT_RED_DIR_COLOR: Color = RED.c500;
 const TEXT_BG_LINK_COLOR: Color = CYAN.c900;
 const COMPLETED_TEXT_FG_COLOR: Color = GREEN.c500;
 
@@ -138,28 +140,28 @@ impl App {
 
     /// Changes the status of the selected list item
     fn toggle_link(&mut self) {
-        if let Some(i) = self.file_list.state.selected() {
-            self.file_list.items[i].link = match &self.file_list.items[i].link {
-                Some(_lnk) => {
-                    let mut lname = self.conf.dest.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    remove_link(lname);
-                    None
-                } // TODO: remove link
-                None => {
-                    let mut lname = self.conf.dest.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    if let Some(lname) = make_link(self.file_list.items[i].path_buf.clone(), lname)
-                    {
-                        Some(lname)
-                    } else {
-                        None
-                    }
-                }
-            }
-        }
+        // if let Some(i) = self.file_list.state.selected() {
+        //     self.file_list.items[i].link = match &self.file_list.items[i].link {
+        //         Some(_lnk) => {
+        //             let mut lname = self.conf.dest.clone();
+        //             lname.push_str("/");
+        //             lname.push_str(&self.file_list.items[i].filename);
+        //             remove_link(lname);
+        //             None
+        //         } // TODO: remove link
+        //         None => {
+        //             let mut lname = self.conf.dest.clone();
+        //             lname.push_str("/");
+        //             lname.push_str(&self.file_list.items[i].filename);
+        //             if let Some(lname) = make_link(self.file_list.items[i].path_buf.clone(), lname)
+        //             {
+        //                 Some(lname)
+        //             } else {
+        //                 None
+        //             }
+        //         }
+        //     }
+        // }
     }
 }
 
@@ -232,18 +234,6 @@ impl App {
     fn render_selected_item(&self, area: Rect, buf: &mut Buffer) {
         // We get the info depending on the item's state.
         /*
-                let info = if let Some(i) = self.file_list.state.selected() {
-                    match &self.file_list.items[i].link {
-                        Some(lnk) => format!(
-                            "Linked from {}/{} -> {}",
-                            self.conf.dest, self.file_list.items[i].filename, lnk
-                        ),
-                        None => format!("File not linked from {}", self.conf.dest),
-                    }
-                } else {
-                    "Nothing selected...".to_string()
-                };
-        */
         let info = if let Some(i) = self.file_list.state.selected() {
             match &self.file_list.items[i].link {
                 Some(lnk) => Line::from(vec![
@@ -284,6 +274,7 @@ impl App {
             //.fg(TEXT_FG_LINK_COLOR)
             .wrap(Wrap { trim: false })
             .render(area, buf);
+        */
     }
 }
 
@@ -300,14 +291,20 @@ impl From<&FileData> for ListItem<'_> {
         if value.is_dir {
             return ListItem::new(Line::styled(format!("{}", value.parent), TEXT_FG_DIR_COLOR));
         }
-        let line = match &value.link {
-            None => Line::styled(
-                format!("   ☐ {}", value.path_buf.to_str().unwrap()),
-                TEXT_FG_COLOR,
+        let conf = conf::get_conf(None);
+        let lnk = utils::get_link(&value.path_buf, &conf.dest);
+        let line = match lnk.status {
+            utils::LinkStatus::Invalid => Line::styled(
+                format!("   ✗ {}", value.path_buf.to_str().unwrap()),
+                TEXT_RED_DIR_COLOR,
             ),
-            Some(_lnk) => Line::styled(
+            utils::LinkStatus::Valid => Line::styled(
                 format!("   ✓ {}", value.path_buf.to_str().unwrap()),
                 COMPLETED_TEXT_FG_COLOR,
+            ),
+            utils::LinkStatus::NoExist => Line::styled(
+                format!("   ☐ {}", value.path_buf.to_str().unwrap()),
+                TEXT_FG_COLOR,
             ),
         };
         ListItem::new(line)
