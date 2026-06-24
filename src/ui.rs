@@ -140,7 +140,7 @@ impl App {
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
             self.file_list.items[i].link = match &self.file_list.items[i].link {
-                Some(lnk) => {
+                Some(_lnk) => {
                     let mut lname = self.conf.dest.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);

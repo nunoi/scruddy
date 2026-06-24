@@ -1,8 +1,6 @@
 use std::os::unix::fs;
 use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
-use std::{default, result};
 
-use color_eyre::eyre::{Error, Ok};
 use is_executable::IsExecutable;
 use log::error;
 use walkdir::WalkDir;
