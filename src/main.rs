@@ -1,9 +1,10 @@
 // use std::collections::{BTreeSet, HashMap};
-use std::{env, process::exit};
+use std::{env, path::PathBuf, process::exit};
 
 pub mod conf;
 pub mod filedata;
 pub mod ui;
+pub mod utils;
 
 // fn main() -> io::Result<()> {
 fn main() {
@@ -28,6 +29,11 @@ fn main() {
         println!("The source directory is {}", conf.source);
         println!("The destination directory is {}", conf.dest);
         filedata::pretty_print(fdata);
+        println!("---------------------------------------------------");
+        utils::get_link(
+            &PathBuf::from("/home/nuno/src/bash-scripts/src/bashrc.sh"),
+            &conf.dest,
+        );
         exit(0);
     }
     println!("MODE: Ratatui mode.");

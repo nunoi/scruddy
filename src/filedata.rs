@@ -1,8 +1,6 @@
-use std::os::unix::fs;
 use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
 
 use is_executable::IsExecutable;
-use log::error;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
@@ -12,7 +10,6 @@ pub struct FileData {
     pub filename: String,
     pub parent: String,
     pub path_buf: PathBuf,
-    pub link: Option<String>,
     pub is_dir: bool,
 }
 
@@ -52,7 +49,6 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
             continue;
         }
         let mut last_path = "".to_string();
-        let lnk = get_link(&p.to_str().unwrap(), &conf.dest);
         let fname = p.file_name().unwrap().to_str().unwrap();
         let fpath = p.parent().unwrap().to_str().unwrap();
         let d = p.to_str().unwrap();
@@ -60,7 +56,6 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
             filename: fname.to_string(),
             parent: fpath.to_string(),
             path_buf: p.clone(),
-            link: lnk,
             is_dir: false,
         };
         // println!("{:?}", fd);
@@ -71,7 +66,6 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
                     filename: "".to_string(),
                     parent: fpath.to_string(),
                     path_buf: PathBuf::default(),
-                    link: None,
                     is_dir: true,
                 });
             }
@@ -83,31 +77,6 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     fdata
 }
 
-fn get_link(fname: &str, dest: &str) -> Option<String> {
-    for file in WalkDir::new(dest)
-        .sort_by_file_name()
-        .min_depth(1)
-        .max_depth(1)
-        .follow_links(false)
-        .into_iter()
-        .filter_map(|file| file.ok())
-    {
-        // println!("{:?}", file.path().display());
-        if file.path_is_symlink() {
-            let symlink: String = std::fs::read_link(file.path().to_str().unwrap())
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .into();
-            if &fname == &symlink {
-                // println!("src: {:?} - dest: {:?}", &s, &ss);
-                return Some(symlink);
-            }
-        }
-    }
-    return None;
-}
-
 fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     for i in ignore.iter() {
         if fname.contains(i) {
@@ -115,24 +84,6 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
         }
     }
     false
-}
-
-pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
-    let t = target.to_str().unwrap();
-    match fs::symlink(t, &lname) {
-        std::result::Result::Ok(_a) => Some(lname),
-        Err(e) => {
-            error!("{}", e.to_string());
-            return None;
-        }
-    }
-}
-
-pub fn remove_link(lname: String) {
-    match std::fs::remove_file(&lname) {
-        std::result::Result::Ok(_a) => (),
-        Err(e) => error!("{}", e.to_string()),
-    }
 }
 
 pub fn pretty_print(fdata: BTreeSet<FileData>) {
@@ -143,7 +94,8 @@ pub fn pretty_print(fdata: BTreeSet<FileData>) {
             last_path = file.parent.clone();
         }
         if !file.path_buf.is_dir() {
-            println!("\t{} -> {:?}", file.filename, file.link);
+            // println!("\t{} -> {:?}", file.filename, file.link);
+            println!("\t{}", file.filename);
         }
     }
 }
