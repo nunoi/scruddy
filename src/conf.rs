@@ -6,6 +6,7 @@ static CONF_FILE: &str = "config/settings";
 pub struct Conf {
     pub source: String,
     pub dest: String,
+    pub theme: String,
     pub ignore: Vec<String>,
 }
 
@@ -50,6 +51,8 @@ source = "~/src/bash-scripts/src"
 dest = "~/bin"
 
 ignore = ["classdojo"]
+
+theme = "CatppuccinMocha"
                 "#,
                 FileFormat::Toml,
             ))
@@ -61,6 +64,7 @@ ignore = ["classdojo"]
         assert_eq!(conf.source, "~/src/bash-scripts/src");
         assert_eq!(conf.dest, "~/bin");
         assert_eq!(conf.ignore[0], "classdojo");
+        assert_eq!(conf.theme, "CatppuccinMocha");
     }
 
     #[test]
@@ -76,6 +80,9 @@ source = "~/src/bash-scripts/src"
 dest = "~/bin"
 
 igno = ["classdojo"]
+
+theme = "CatppuccinMocha"
+
                 "#,
                 FileFormat::Toml,
             ))

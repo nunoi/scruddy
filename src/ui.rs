@@ -3,8 +3,6 @@ use std::error::Error;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::palette::material::YELLOW;
-use ratatui::style::palette::tailwind::{BLUE, CYAN, GREEN, RED, SLATE};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
@@ -12,27 +10,20 @@ use ratatui::widgets::{
     StatefulWidget, Widget, Wrap,
 };
 use ratatui::{DefaultTerminal, symbols};
+use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::{self, Conf};
 use crate::filedata::{self, FileData};
 use crate::utils;
-
-const TODO_HEADER_STYLE: Style = Style::new().fg(SLATE.c100).bg(BLUE.c800);
-const NORMAL_ROW_BG: Color = SLATE.c950;
-const ALT_ROW_BG_COLOR: Color = SLATE.c900;
-const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
-const TEXT_FG_COLOR: Color = SLATE.c200;
-const TEXT_FG_DIR_COLOR: Color = BLUE.c500;
-const TEXT_RED_DIR_COLOR: Color = RED.c500;
-const TEXT_BG_LINK_COLOR: Color = CYAN.c900;
-const TEXT_BG_WRONG_LINK_COLOR: Color = RED.c800;
-const COMPLETED_TEXT_FG_COLOR: Color = GREEN.c500;
+use crate::utils::LinkStatus::*;
 
 pub struct App {
     conf: Conf,
     should_exit: bool,
     show_error: bool,
+    show_theme: bool,
     file_list: FileList,
+    theme: Theme,
 }
 
 struct FileList {
@@ -43,6 +34,7 @@ struct FileList {
 impl Default for App {
     fn default() -> Self {
         let conf = conf::get_conf(None);
+        let tname = conf.theme.clone();
         let fdata = filedata::load_files(&conf);
         let mut fdlist: Vec<FileData> = Vec::new();
         for f in fdata {
@@ -52,6 +44,8 @@ impl Default for App {
             conf: conf,
             should_exit: false,
             show_error: false,
+            show_theme: false,
+            theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             file_list: FileList {
                 items: fdlist,
                 state: ListState::default().with_selected(Some(1)),
@@ -63,7 +57,12 @@ impl Default for App {
 impl App {
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
-            terminal.draw(|frame| frame.render_widget(&mut self, frame.area()))?;
+            let palette = self.theme.palette();
+            terminal.draw(|frame| {
+                let background = Block::default().style(Style::default().bg(palette.bg));
+                frame.render_widget(background, frame.area());
+                frame.render_widget(&mut self, frame.area())
+            })?;
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
@@ -74,21 +73,33 @@ impl App {
     fn handle_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => self.should_exit = true,
-            KeyCode::Char('h') | KeyCode::Left => self.select_none(),
+            // KeyCode::Char('h') | KeyCode::Left => self.select_none(),
             KeyCode::Char('j') | KeyCode::Down => self.select_next(),
             KeyCode::Char('k') | KeyCode::Up => self.select_previous(),
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
-            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => {
-                self.toggle_link();
-            }
+            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
+            KeyCode::Char('+') => self.theme_next(),
+            KeyCode::Char('-') => self.theme_prev(),
             _ => {}
         }
     }
 
-    const fn select_none(&mut self) {
-        self.file_list.state.select(None);
+    fn theme_next(&mut self) {
+        self.show_theme = true;
+        let current = self.theme.name;
+        self.theme = Theme::new(current.next());
     }
+
+    fn theme_prev(&mut self) {
+        self.show_theme = true;
+        let current = self.theme.name;
+        self.theme = Theme::new(current.prev());
+    }
+
+    // const fn select_none(&mut self) {
+    //     self.file_list.state.select(None);
+    // }
 
     fn select_next(&mut self) {
         if self.file_list.items.is_empty() {
@@ -174,7 +185,7 @@ impl App {
 impl Widget for &mut App {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let main_layout = Layout::vertical([
-            Constraint::Length(2),
+            Constraint::Length(1),
             Constraint::Fill(1),
             Constraint::Length(1),
         ]);
@@ -200,18 +211,20 @@ impl App {
     }
 
     fn render_footer(area: Rect, buf: &mut Buffer) {
-        Paragraph::new("Use ↓↑ to move, ← to unselect, → to change status, g/G to go top/bottom.")
-            .centered()
-            .render(area, buf);
+        Paragraph::new(
+            "Use ↓↑ to move, → to change status, g/G to go top/bottom, +/- to change theme.",
+        )
+        .centered()
+        .render(area, buf);
     }
 
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
+        let palette = self.theme.palette();
         let block = Block::new()
-            .title(Line::raw("Script directory").centered())
             .borders(Borders::TOP)
-            .border_set(symbols::border::EMPTY)
-            .border_style(TODO_HEADER_STYLE)
-            .bg(NORMAL_ROW_BG);
+            .border_set(symbols::border::PLAIN)
+            .border_style(Style::default().fg(palette.muted))
+            .title_style(Style::default().bg(palette.accent).bold());
 
         // Iterate through all elements in the `items` and stylize them.
         let items: Vec<ListItem> = self
@@ -220,15 +233,19 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, file_item)| {
-                let color = alternate_colors(i);
-                ListItem::from(file_item).bg(color)
+                let color = alternate_colors(palette, i);
+                from(palette, file_item).bg(color)
             })
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
         let list = List::new(items)
             .block(block)
-            .highlight_style(SELECTED_STYLE)
+            .highlight_style(
+                Style::default()
+                    .bg(palette.selection)
+                    .add_modifier(Modifier::BOLD),
+            )
             .highlight_symbol(">")
             .highlight_spacing(HighlightSpacing::Always);
 
@@ -238,6 +255,7 @@ impl App {
     }
 
     fn render_selected_item(&mut self, area: Rect, buf: &mut Buffer) {
+        let palette = self.theme.palette();
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
             let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
@@ -248,23 +266,17 @@ impl App {
             match lnk.status {
                 utils::LinkStatus::ValidLink => Line::from(vec![Span::styled(
                     txt,
-                    Style::default().bg(TEXT_BG_LINK_COLOR),
+                    Style::default().bg(palette.success).fg(palette.bg),
                 )]),
                 utils::LinkStatus::NoLink | utils::LinkStatus::Error => {
                     Line::from(vec![Span::styled(
                         "File exists but is not a link",
-                        Style::default().fg(TEXT_RED_DIR_COLOR),
+                        Style::default().fg(palette.error),
                     )])
                 }
-                utils::LinkStatus::InvalidLink => Line::from(vec![Span::styled(
-                    txt,
-                    Style::default().bg(TEXT_BG_WRONG_LINK_COLOR),
-                    // Span::styled("Link exists but not to target ", Style::default()),
-                    // Span::styled(
-                    //     self.file_list.items[i].path_buf.display().to_string(),
-                    //     Style::default(),
-                    // ),
-                )]),
+                utils::LinkStatus::InvalidLink => {
+                    Line::from(vec![Span::styled(txt, Style::default().fg(palette.error))])
+                }
                 utils::LinkStatus::NoExist => Line::from(vec![
                     Span::styled("No file nor link exists in ", Style::default()),
                     Span::styled(self.conf.dest.to_string(), Style::default()),
@@ -274,12 +286,17 @@ impl App {
             Line::from(Span::styled("Nothing selected...", Style::default()))
         };
 
+        let tname = match self.show_theme {
+            false => Line::from(""),
+            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        };
         let text = match self.show_error {
-            false => Text::from(vec![info]),
+            false => Text::from(vec![info, tname]),
             true => Text::from(vec![
                 Line::from("ERROR: cannot link or unlink existing files/links")
-                    .fg(RED.c900)
-                    .bg(YELLOW.c500),
+                    .fg(palette.bg)
+                    .bg(palette.error),
+                tname,
             ]),
         };
 
@@ -287,59 +304,50 @@ impl App {
         let block = Block::new()
             .title(Line::raw("Info").centered())
             .borders(Borders::TOP)
-            .border_set(symbols::border::EMPTY)
-            .border_style(TODO_HEADER_STYLE)
-            .bg(NORMAL_ROW_BG)
+            .border_set(symbols::border::PLAIN)
+            // .border_style(palette.secondary)
+            .bg(palette.bg)
             .padding(Padding::horizontal(1));
 
         // We can now render the item info
         Paragraph::new(text)
             .block(block)
-            //.fg(TEXT_FG_LINK_COLOR)
+            .fg(palette.fg)
             .wrap(Wrap { trim: false })
             .render(area, buf);
         self.show_error = false;
+        self.show_theme = false;
     }
 }
 
-const fn alternate_colors(i: usize) -> Color {
+const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
     if i.is_multiple_of(2) {
-        NORMAL_ROW_BG
+        palette.bg
     } else {
-        ALT_ROW_BG_COLOR
+        palette.bg
     }
 }
 
-impl From<&FileData> for ListItem<'_> {
-    fn from(value: &FileData) -> Self {
-        if value.is_dir {
-            return ListItem::new(Line::styled(format!("{}", value.parent), TEXT_FG_DIR_COLOR));
-        }
-        let conf = conf::get_conf(None);
-        let lnk = utils::get_link(&value.path_buf, &conf.dest);
-        let line = match lnk.status {
-            utils::LinkStatus::InvalidLink
-            | utils::LinkStatus::Error
-            | utils::LinkStatus::NoLink => Line::styled(
-                format!("   ✗ {}", value.path_buf.to_str().unwrap()),
-                TEXT_RED_DIR_COLOR,
-            ),
-            utils::LinkStatus::ValidLink => Line::styled(
-                format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-                COMPLETED_TEXT_FG_COLOR,
-            ),
-            utils::LinkStatus::NoExist => Line::styled(
-                format!("   ☐ {}", value.path_buf.to_str().unwrap()),
-                TEXT_FG_COLOR,
-            ),
-        };
-        ListItem::new(line)
+// impl From<&FileData> for ListItem<'_> {
+fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
+    if value.is_dir {
+        return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
     }
+    let conf = conf::get_conf(None);
+    let lnk = utils::get_link(&value.path_buf, &conf.dest);
+    let line = match lnk.status {
+        InvalidLink | Error | NoLink => Line::styled(
+            format!("   ✗ {}", value.path_buf.to_str().unwrap()),
+            Style::default().fg(palette.error),
+        ),
+        ValidLink => Line::styled(
+            format!("   ✓ {}", value.path_buf.to_str().unwrap()),
+            Style::default().fg(palette.accent),
+        ),
+        NoExist => Line::styled(
+            format!("   ☐ {}", value.path_buf.to_str().unwrap()),
+            Style::default().fg(palette.fg),
+        ),
+    };
+    ListItem::new(line)
 }
-/*
-
-☑ (Standard check in box)
-🗹 (Bold check in box)
-☐ (Empty box)
-
-*/

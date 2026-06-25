@@ -1,5 +1,7 @@
 title = "scruddy configuration file"
 
+theme = "CatppuccinMocha"
+
 source = "/home/nuno/src/bash-scripts/src"
 
 dest = "/home/nuno/tmp/scruddy"
