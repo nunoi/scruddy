@@ -28,7 +28,7 @@ fn main() {
         println!("The current directory is {}", path.display());
         println!("The source directory is {}", conf.source);
         println!("The destination directory is {}", conf.dest);
-        // filedata::pretty_print(fdata);
+        filedata::pretty_print(fdata);
         println!("---------------------------------------------------");
         utils::get_link(
             &PathBuf::from("/home/nuno/src/bash-scripts/src/bashrc.sh"),

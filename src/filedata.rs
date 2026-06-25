@@ -1,7 +1,6 @@
 use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
 
 use is_executable::IsExecutable;
-use log::error;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
@@ -76,31 +75,6 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         }
     }
     fdata
-}
-
-fn get_link(fname: &str, dest: &str) -> Option<String> {
-    for file in WalkDir::new(dest)
-        .sort_by_file_name()
-        .min_depth(1)
-        .max_depth(1)
-        .follow_links(false)
-        .into_iter()
-        .filter_map(|file| file.ok())
-    {
-        // println!("{:?}", file.path().display());
-        if file.path_is_symlink() {
-            let symlink: String = std::fs::read_link(file.path().to_str().unwrap())
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .into();
-            if &fname == &symlink {
-                // println!("src: {:?} - dest: {:?}", &s, &ss);
-                return Some(symlink);
-            }
-        }
-    }
-    return None;
 }
 
 fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {

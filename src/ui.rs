@@ -1,6 +1,5 @@
 use std::error::Error;
 
-use color_eyre::owo_colors::AnsiColors::Red;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -16,7 +15,7 @@ use ratatui::{DefaultTerminal, symbols};
 
 use crate::conf::{self, Conf};
 use crate::filedata::{self, FileData};
-use crate::utils::{self, LinkData};
+use crate::utils;
 
 const TODO_HEADER_STYLE: Style = Style::new().fg(SLATE.c100).bg(BLUE.c800);
 const NORMAL_ROW_BG: Color = SLATE.c950;
