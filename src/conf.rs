@@ -1,6 +1,6 @@
-use config::{Config, File, FileFormat};
+use std::env::var;
 
-static CONF_FILE: &str = "config/settings";
+use config::{Config, File, FileFormat};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Conf {
@@ -19,10 +19,19 @@ pub fn get_conf(cfg_str: Option<&str>) -> Conf {
             .build()
             .unwrap();
     } else {
-        cfg = Config::builder()
-            .add_source(File::with_name(CONF_FILE))
+        let config_home =
+            var("XDG_CONFIG_HOME").or_else(|_| var("HOME").map(|home| format!("{}/.config", home)));
+        let config_file = format!("{}/scruddy/settings.toml", config_home.unwrap());
+        println!("Config file: {:?}", config_file);
+        cfg = match Config::builder()
+            .add_source(File::with_name(&config_file))
             .build()
-            .unwrap();
+        {
+            Ok(c) => c,
+            Err(e) => {
+                panic!("ERROR: {}", e);
+            }
+        };
     }
 
     let conf = match cfg.try_deserialize::<Conf>() {

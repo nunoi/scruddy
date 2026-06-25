@@ -88,10 +88,12 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
 
 pub fn pretty_print(fdata: BTreeSet<FileData>) {
     let mut last_path = "".to_string();
+    // println!("{:?}", fdata);
     for file in &fdata {
         if file.parent != last_path {
             println!("{}", file.parent);
             last_path = file.parent.clone();
+            continue;
         }
         if !file.path_buf.is_dir() {
             // println!("\t{} -> {:?}", file.filename, file.link);
