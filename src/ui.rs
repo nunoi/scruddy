@@ -71,7 +71,7 @@ impl App {
     fn handle_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => self.should_exit = true,
-            KeyCode::Char('h') | KeyCode::Left => self.select_none(),
+            // KeyCode::Char('h') | KeyCode::Left => self.select_none(),
             KeyCode::Char('j') | KeyCode::Down => self.select_next(),
             KeyCode::Char('k') | KeyCode::Up => self.select_previous(),
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
@@ -93,9 +93,9 @@ impl App {
         self.theme = Theme::new(current.prev());
     }
 
-    const fn select_none(&mut self) {
-        self.file_list.state.select(None);
-    }
+    // const fn select_none(&mut self) {
+    //     self.file_list.state.select(None);
+    // }
 
     fn select_next(&mut self) {
         if self.file_list.items.is_empty() {
@@ -207,9 +207,11 @@ impl App {
     }
 
     fn render_footer(area: Rect, buf: &mut Buffer) {
-        Paragraph::new("Use ↓↑ to move, ← to unselect, → to change status, g/G to go top/bottom.")
-            .centered()
-            .render(area, buf);
+        Paragraph::new(
+            "Use ↓↑ to move, → to change status, g/G to go top/bottom, +/- to change theme.",
+        )
+        .centered()
+        .render(area, buf);
     }
 
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
