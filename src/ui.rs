@@ -21,6 +21,7 @@ pub struct App {
     conf: Conf,
     should_exit: bool,
     show_error: bool,
+    show_theme: bool,
     file_list: FileList,
     theme: Theme,
 }
@@ -43,6 +44,7 @@ impl Default for App {
             conf: conf,
             should_exit: false,
             show_error: false,
+            show_theme: false,
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             file_list: FileList {
                 items: fdlist,
@@ -84,11 +86,13 @@ impl App {
     }
 
     fn theme_next(&mut self) {
+        self.show_theme = true;
         let current = self.theme.name;
         self.theme = Theme::new(current.next());
     }
 
     fn theme_prev(&mut self) {
+        self.show_theme = true;
         let current = self.theme.name;
         self.theme = Theme::new(current.prev());
     }
@@ -181,7 +185,7 @@ impl App {
 impl Widget for &mut App {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let main_layout = Layout::vertical([
-            Constraint::Length(2),
+            Constraint::Length(1),
             Constraint::Fill(1),
             Constraint::Length(1),
         ]);
@@ -217,15 +221,10 @@ impl App {
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
         let palette = self.theme.palette();
         let block = Block::new()
-            // .title(Line::raw("Script directory").centered())
-            // .borders(Borders::TOP)
-            // .border_set(symbols::border::EMPTY);
             .borders(Borders::TOP)
             .border_set(symbols::border::PLAIN)
             .border_style(Style::default().fg(palette.muted))
             .title_style(Style::default().bg(palette.accent).bold());
-        // .border_style(TODO_HEADER_STYLE)
-        // .bg(NORMAL_ROW_BG);
 
         // Iterate through all elements in the `items` and stylize them.
         let items: Vec<ListItem> = self
@@ -275,15 +274,9 @@ impl App {
                         Style::default().fg(palette.error),
                     )])
                 }
-                utils::LinkStatus::InvalidLink => Line::from(vec![Span::styled(
-                    txt,
-                    Style::default().fg(palette.error), //.bg(palette.warning),
-                                                        // Span::styled("Link exists but not to target ", Style::default()),
-                                                        // Span::styled(
-                                                        //     self.file_list.items[i].path_buf.display().to_string(),
-                                                        //     Style::default(),
-                                                        // ),
-                )]),
+                utils::LinkStatus::InvalidLink => {
+                    Line::from(vec![Span::styled(txt, Style::default().fg(palette.error))])
+                }
                 utils::LinkStatus::NoExist => Line::from(vec![
                     Span::styled("No file nor link exists in ", Style::default()),
                     Span::styled(self.conf.dest.to_string(), Style::default()),
@@ -293,7 +286,10 @@ impl App {
             Line::from(Span::styled("Nothing selected...", Style::default()))
         };
 
-        let tname = Line::from("Theme: ".to_string() + &self.theme.name.to_string());
+        let tname = match self.show_theme {
+            false => Line::from(""),
+            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        };
         let text = match self.show_error {
             false => Text::from(vec![info, tname]),
             true => Text::from(vec![
@@ -320,6 +316,7 @@ impl App {
             .wrap(Wrap { trim: false })
             .render(area, buf);
         self.show_error = false;
+        self.show_theme = false;
     }
 }
 
@@ -354,11 +351,3 @@ fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
     };
     ListItem::new(line)
 }
-// }
-/*
-
-☑ (Standard check in box)
-🗹 (Bold check in box)
-☐ (Empty box)
-
-*/
