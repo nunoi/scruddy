@@ -55,7 +55,12 @@ impl Default for App {
 impl App {
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
-            terminal.draw(|frame| frame.render_widget(&mut self, frame.area()))?;
+            let palette = self.theme.palette();
+            terminal.draw(|frame| {
+                let background = Block::default().style(Style::default().bg(palette.bg));
+                frame.render_widget(background, frame.area());
+                frame.render_widget(&mut self, frame.area())
+            })?;
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
@@ -71,11 +76,21 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.select_previous(),
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
-            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => {
-                self.toggle_link();
-            }
+            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
+            KeyCode::Char('+') => self.theme_next(),
+            KeyCode::Char('-') => self.theme_prev(),
             _ => {}
         }
+    }
+
+    fn theme_next(&mut self) {
+        let current = self.theme.name;
+        self.theme = Theme::new(current.next());
+    }
+
+    fn theme_prev(&mut self) {
+        let current = self.theme.name;
+        self.theme = Theme::new(current.prev());
     }
 
     const fn select_none(&mut self) {
@@ -276,12 +291,14 @@ impl App {
             Line::from(Span::styled("Nothing selected...", Style::default()))
         };
 
+        let tname = Line::from("Theme: ".to_string() + &self.theme.name.to_string());
         let text = match self.show_error {
-            false => Text::from(vec![info]),
+            false => Text::from(vec![info, tname]),
             true => Text::from(vec![
                 Line::from("ERROR: cannot link or unlink existing files/links")
                     .fg(palette.bg)
                     .bg(palette.error),
+                tname,
             ]),
         };
 
