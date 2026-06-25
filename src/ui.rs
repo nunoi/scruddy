@@ -1,8 +1,10 @@
 use std::error::Error;
 
+use color_eyre::owo_colors::AnsiColors::Red;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::palette::material::YELLOW;
 use ratatui::style::palette::tailwind::{BLUE, CYAN, GREEN, RED, SLATE};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span, Text};
@@ -24,11 +26,13 @@ const TEXT_FG_COLOR: Color = SLATE.c200;
 const TEXT_FG_DIR_COLOR: Color = BLUE.c500;
 const TEXT_RED_DIR_COLOR: Color = RED.c500;
 const TEXT_BG_LINK_COLOR: Color = CYAN.c900;
+const TEXT_BG_WRONG_LINK_COLOR: Color = RED.c800;
 const COMPLETED_TEXT_FG_COLOR: Color = GREEN.c500;
 
 pub struct App {
     conf: Conf,
     should_exit: bool,
+    show_error: bool,
     file_list: FileList,
 }
 
@@ -48,6 +52,7 @@ impl Default for App {
         Self {
             conf: conf,
             should_exit: false,
+            show_error: false,
             file_list: FileList {
                 items: fdlist,
                 state: ListState::default().with_selected(Some(1)),
@@ -140,28 +145,30 @@ impl App {
 
     /// Changes the status of the selected list item
     fn toggle_link(&mut self) {
-        // if let Some(i) = self.file_list.state.selected() {
-        //     self.file_list.items[i].link = match &self.file_list.items[i].link {
-        //         Some(_lnk) => {
-        //             let mut lname = self.conf.dest.clone();
-        //             lname.push_str("/");
-        //             lname.push_str(&self.file_list.items[i].filename);
-        //             remove_link(lname);
-        //             None
-        //         } // TODO: remove link
-        //         None => {
-        //             let mut lname = self.conf.dest.clone();
-        //             lname.push_str("/");
-        //             lname.push_str(&self.file_list.items[i].filename);
-        //             if let Some(lname) = make_link(self.file_list.items[i].path_buf.clone(), lname)
-        //             {
-        //                 Some(lname)
-        //             } else {
-        //                 None
-        //             }
-        //         }
-        //     }
-        // }
+        if let Some(i) = self.file_list.state.selected() {
+            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
+            match lnk.status {
+                utils::LinkStatus::ValidLink => {
+                    let mut lname = self.conf.dest.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    utils::remove_link(lname);
+                }
+                utils::LinkStatus::NoExist => {
+                    let mut lname = self.conf.dest.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    if let Some(_lname) =
+                        utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
+                    {
+                        ()
+                    } else {
+                        // TODO: display error message
+                    }
+                }
+                _ => self.show_error = true,
+            }
+        }
     }
 }
 
@@ -231,25 +238,36 @@ impl App {
         StatefulWidget::render(list, area, buf, &mut self.file_list.state);
     }
 
-    fn render_selected_item(&self, area: Rect, buf: &mut Buffer) {
+    fn render_selected_item(&mut self, area: Rect, buf: &mut Buffer) {
         // We get the info depending on the item's state.
-        /*
         let info = if let Some(i) = self.file_list.state.selected() {
-            match &self.file_list.items[i].link {
-                Some(lnk) => Line::from(vec![
-                    Span::styled(
-                        self.conf.dest.clone(),
-                        Style::default().bg(TEXT_BG_LINK_COLOR),
-                    ),
-                    Span::styled(" -> ", Style::default().bg(TEXT_BG_LINK_COLOR)),
-                    Span::styled(
-                        self.file_list.items[i].filename.clone(),
-                        Style::default().bg(TEXT_BG_LINK_COLOR),
-                    ),
-                    Span::styled(lnk.clone(), Style::default().bg(TEXT_BG_LINK_COLOR)),
-                ]),
-                None => Line::from(vec![
-                    Span::styled("No link exists in ", Style::default()),
+            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
+            let mut txt = String::from("");
+            if lnk.target.is_some() {
+                txt = lnk.origin + " -> " + &lnk.target.unwrap();
+            }
+            match lnk.status {
+                utils::LinkStatus::ValidLink => Line::from(vec![Span::styled(
+                    txt,
+                    Style::default().bg(TEXT_BG_LINK_COLOR),
+                )]),
+                utils::LinkStatus::NoLink | utils::LinkStatus::Error => {
+                    Line::from(vec![Span::styled(
+                        "File exists but is not a link",
+                        Style::default().fg(TEXT_RED_DIR_COLOR),
+                    )])
+                }
+                utils::LinkStatus::InvalidLink => Line::from(vec![Span::styled(
+                    txt,
+                    Style::default().bg(TEXT_BG_WRONG_LINK_COLOR),
+                    // Span::styled("Link exists but not to target ", Style::default()),
+                    // Span::styled(
+                    //     self.file_list.items[i].path_buf.display().to_string(),
+                    //     Style::default(),
+                    // ),
+                )]),
+                utils::LinkStatus::NoExist => Line::from(vec![
+                    Span::styled("No file nor link exists in ", Style::default()),
                     Span::styled(self.conf.dest.to_string(), Style::default()),
                 ]),
             }
@@ -257,7 +275,14 @@ impl App {
             Line::from(Span::styled("Nothing selected...", Style::default()))
         };
 
-        let text = Text::from(vec![Line::from("Link:"), info]);
+        let text = match self.show_error {
+            false => Text::from(vec![info]),
+            true => Text::from(vec![
+                Line::from("ERROR: cannot link or unlink existing files/links")
+                    .fg(RED.c900)
+                    .bg(YELLOW.c500),
+            ]),
+        };
 
         // We show the list item's info under the list in this paragraph
         let block = Block::new()
@@ -274,7 +299,7 @@ impl App {
             //.fg(TEXT_FG_LINK_COLOR)
             .wrap(Wrap { trim: false })
             .render(area, buf);
-        */
+        self.show_error = false;
     }
 }
 
@@ -294,11 +319,13 @@ impl From<&FileData> for ListItem<'_> {
         let conf = conf::get_conf(None);
         let lnk = utils::get_link(&value.path_buf, &conf.dest);
         let line = match lnk.status {
-            utils::LinkStatus::Invalid => Line::styled(
+            utils::LinkStatus::InvalidLink
+            | utils::LinkStatus::Error
+            | utils::LinkStatus::NoLink => Line::styled(
                 format!("   ✗ {}", value.path_buf.to_str().unwrap()),
                 TEXT_RED_DIR_COLOR,
             ),
-            utils::LinkStatus::Valid => Line::styled(
+            utils::LinkStatus::ValidLink => Line::styled(
                 format!("   ✓ {}", value.path_buf.to_str().unwrap()),
                 COMPLETED_TEXT_FG_COLOR,
             ),
