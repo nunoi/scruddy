@@ -1,14 +1,10 @@
 title = "scruddy configuration file"
-
 theme = "CatppuccinMocha"
-
 source = "/home/nuno/src/bash-scripts/src"
-
 dest = "/home/nuno/tmp/scruddy"
-
-#ignore = ["classdojo"]
+min_depth = "1"
+max_depth = "2"
 ignore = [ "classdojo/",
            "legacy/",
-#           "konsole/layouts/",
            "samba/"
 ]

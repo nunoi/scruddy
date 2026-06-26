@@ -33,21 +33,16 @@ struct FileList {
 
 impl Default for App {
     fn default() -> Self {
-        let conf = conf::get_conf(None);
-        let tname = conf.theme.clone();
-        let fdata = filedata::load_files(&conf);
-        let mut fdlist: Vec<FileData> = Vec::new();
-        for f in fdata {
-            fdlist.push(f);
-        }
+        let conf = conf::AppConf::default();
+        let tname = conf.conf.theme.clone();
         Self {
-            conf: conf,
+            conf: conf.get_conf(),
             should_exit: false,
             show_error: false,
             show_theme: false,
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             file_list: FileList {
-                items: fdlist,
+                items: [].to_vec(),
                 state: ListState::default().with_selected(Some(1)),
             },
         }
@@ -55,6 +50,25 @@ impl Default for App {
 }
 
 impl App {
+    pub fn init(mut self, conf: Conf) -> Self {
+        let tname = conf.theme.clone();
+        let fdata = filedata::load_files(&conf);
+        let mut fdlist: Vec<FileData> = Vec::new();
+        for f in fdata {
+            fdlist.push(f);
+        }
+        self.conf = conf;
+        self.should_exit = false;
+        self.show_error = false;
+        self.show_theme = false;
+        self.theme = Theme::new(tname.parse::<ThemeName>().unwrap());
+        self.file_list = FileList {
+            items: fdlist,
+            state: ListState::default().with_selected(Some(1)),
+        };
+        self
+    }
+
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
             let palette = self.theme.palette();
@@ -234,7 +248,7 @@ impl App {
             .enumerate()
             .map(|(i, file_item)| {
                 let color = alternate_colors(palette, i);
-                from(palette, file_item).bg(color)
+                from(palette, file_item, self.conf.dest.clone()).bg(color)
             })
             .collect();
 
@@ -329,12 +343,11 @@ const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
+fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {
     if value.is_dir {
         return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
     }
-    let conf = conf::get_conf(None);
-    let lnk = utils::get_link(&value.path_buf, &conf.dest);
+    let lnk = utils::get_link(&value.path_buf, &dest);
     let line = match lnk.status {
         InvalidLink | Error | NoLink => Line::styled(
             format!("   ✗ {}", value.path_buf.to_str().unwrap()),

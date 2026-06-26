@@ -5,7 +5,7 @@ use walkdir::WalkDir;
 
 use crate::conf::Conf;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct FileData {
     pub filename: String,
     pub parent: String,
@@ -39,8 +39,8 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     let mut fdata = BTreeSet::new();
     for file in WalkDir::new(&conf.source)
         .sort_by_file_name()
-        .min_depth(1)
-        .max_depth(2)
+        .min_depth(conf.min_depth)
+        .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
     {
@@ -111,17 +111,18 @@ mod tests {
     fn test_ignore() {
         let s = r#"
 title = "scruddy configuration file"
-
-source = "~/src/bash-scripts/src"
-
-dest = "~/bin"
-
-ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
-
 theme = "CatppuccinMocha"
+source = "/home/user/src/bash-scripts/src"
+dest = "/home/user/tmp/scruddy"
+min_depth = "1"
+max_depth = "2"
+ignore = [ "classdojo/",
+           "legacy/",
+           "samba/"
+]
                 "#;
 
-        let conf = conf::get_conf(Some(s));
+        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
         assert_eq!(
             true,
             is_ignored(&"/src/legacy/tvtime.sh".to_string(), &conf.ignore)
@@ -133,14 +134,14 @@ theme = "CatppuccinMocha"
         assert_eq!(
             true,
             is_ignored(
-                &"/home/nuno/src/bash-scripts/src/legacy/irexec.sh".to_string(),
+                &"/home/user/src/bash-scripts/src/legacy/irexec.sh".to_string(),
                 &conf.ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
-                &"/home/nuno/src/bash-scripts/src/samba/README.md".to_string(),
+                &"/home/user/src/bash-scripts/src/samba/README.md".to_string(),
                 &conf.ignore
             )
         );
@@ -150,17 +151,18 @@ theme = "CatppuccinMocha"
     fn test_ignore_should_be_false() {
         let s = r#"
 title = "scruddy configuration file"
-
-source = "~/src/bash-scripts/src"
-
-dest = "~/bin"
-
-ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/" ]
-
 theme = "CatppuccinMocha"
+source = "/home/user/src/bash-scripts/src"
+dest = "/home/user/tmp/scruddy"
+min_depth = "1"
+max_depth = "2"
+ignore = [ "classdojo/",
+           "legacy/",
+           "samba/"
+]
                 "#;
 
-        let conf = conf::get_conf(Some(s));
+        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
         assert_eq!(
             false,
             is_ignored(&"/src/legacy.sh".to_string(), &conf.ignore)
@@ -172,21 +174,24 @@ theme = "CatppuccinMocha"
     fn test_ignore_file() {
         let s = r#"
 title = "scruddy configuration file"
-
-source = "~/src/bash-scripts/src"
-
-dest = "~/bin"
-
-ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty.sh" ]
-
 theme = "CatppuccinMocha"
+source = "/home/user/src/bash-scripts/src"
+dest = "/home/user/tmp/scruddy"
+min_depth = "1"
+max_depth = "2"
+ignore = [ "classdojo/", 
+           "legacy/", 
+           "konsole/layouts/", 
+           "samba/", 
+           "alacritty.sh" 
+]
                 "#;
 
-        let conf = conf::get_conf(Some(s));
+        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
         assert_eq!(
             true,
             is_ignored(
-                &"/home/nuno/src/bash-scripts/src/alacritty.sh".to_string(),
+                &"/home/user/src/bash-scripts/src/alacritty.sh".to_string(),
                 &conf.ignore
             )
         );
@@ -197,28 +202,27 @@ theme = "CatppuccinMocha"
     fn test_ignore_file_not_directory() {
         let s = r#"
 title = "scruddy configuration file"
-
-source = "~/src/bash-scripts/src"
-
-dest = "~/bin"
-
+theme = "CatppuccinMocha"
+source = "/home/user/src/bash-scripts/src"
+dest = "/home/user//tmp/scruddy"
+min_depth = "1"
+max_depth = "2"
 ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
 
-theme = "CatppuccinMocha"
                 "#;
 
-        let conf = conf::get_conf(Some(s));
+        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
         assert_eq!(
             false,
             is_ignored(
-                &"/home/nuno/src/bash-scripts/src/alacritty/somescript".to_string(),
+                &"/home/user/src/bash-scripts/src/alacritty/somescript".to_string(),
                 &conf.ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
-                &"/home/nuno/src/bash-scripts/src/alacritty/alacritty".to_string(),
+                &"/home/user/src/bash-scripts/src/alacritty/alacritty".to_string(),
                 &conf.ignore
             )
         );
