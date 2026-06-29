@@ -1,11 +1,11 @@
-use std::{env::var, process::exit};
+use std::{fs, path::PathBuf, process::exit};
 
 use config::{Config, File, FileFormat};
 use ratatui_themes::ThemeName;
 
 use crate::Arguments;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize, Clone)]
 pub struct Conf {
     pub source: String,
     pub dest: String,
@@ -17,16 +17,18 @@ pub struct Conf {
 
 pub struct AppConf {
     pub conf: Conf,
+    pub config_file: PathBuf,
     pub is_initialized: bool,
 }
 
-impl Default for AppConf {
-    fn default() -> Self {
-        // let source = String::from("");
-        // let tname = String::from("");
-        // let theme = String::from("CatppuccinMocha");
-        // let min_depth: = 1;
-        // let max_depth:= 2;
+impl AppConf {
+    pub fn new(conf_file: &Option<PathBuf>) -> AppConf {
+        let cfg_file: PathBuf;
+        if let Some(f) = conf_file {
+            cfg_file = f.to_path_buf();
+        } else {
+            cfg_file = AppConf::get_default_config_file();
+        }
         Self {
             conf: Conf {
                 source: String::from("/home/user/source"),
@@ -36,36 +38,37 @@ impl Default for AppConf {
                 max_depth: 2,
                 ignore: [].to_vec(),
             },
+            config_file: cfg_file,
             is_initialized: true,
         }
     }
-}
 
-impl AppConf {
-    pub fn load_conf(mut self, cfg_str: Option<&str>) -> Self {
+    pub fn load_conf(&mut self, cfg_str: Option<&str>) {
         let cfg: Config;
+        let config_str: String;
 
         if let Some(s) = cfg_str {
-            cfg = Config::builder()
-                .add_source(File::from_str(s, FileFormat::Toml))
-                .build()
-                .unwrap();
+            config_str = s.to_string();
         } else {
-            let config_home = var("XDG_CONFIG_HOME")
-                .or_else(|_| var("HOME").map(|home| format!("{}/.config", home)));
-            // let config_file = format!("{}/scruddy/settings.toml", config_home.unwrap());
-            let config_file = format!("config/settings.toml");
-            // println!("Config file: {:?}", config_file);
-            cfg = match Config::builder()
-                .add_source(File::with_name(&config_file))
-                .build()
-            {
-                Ok(c) => c,
+            // let config_file = format!("config/settings.toml");
+            println!("Config file: {:?}", self.config_file);
+            config_str = match fs::read_to_string(&self.config_file) {
+                Ok(s) => s,
                 Err(e) => {
                     panic!("ERROR: {}", e);
                 }
             };
         }
+
+        cfg = match Config::builder()
+            .add_source(File::from_str(&config_str, FileFormat::Toml))
+            .build()
+        {
+            Ok(c) => c,
+            Err(e) => {
+                panic!("ERROR: {}", e);
+            }
+        };
 
         self.conf = match cfg.try_deserialize::<Conf>() {
             Ok(res) => res,
@@ -73,7 +76,26 @@ impl AppConf {
                 panic!("ERROR: {}", e);
             }
         };
-        self
+    }
+
+    fn get_default_config_file() -> PathBuf {
+        let mut f = AppConf::get_app_config_path();
+        f.push("settings.toml");
+        f
+    }
+
+    fn get_app_config_path() -> PathBuf {
+        let mut path = match dirs_next::config_dir() {
+            Some(p) => p,
+            None => panic!("Configuration path not found"),
+        };
+        path.push("scruddy");
+        match std::fs::create_dir_all(&path) {
+            Ok(_a) => (),
+            Err(e) => panic!("ERROR: {}", e),
+        }
+        // Ok(path)
+        path
     }
 
     pub fn get_conf(self) -> Conf {

@@ -51,7 +51,7 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         let mut last_path = "".to_string();
         let fname = p.file_name().unwrap().to_str().unwrap();
         let fpath = p.parent().unwrap().to_str().unwrap();
-        let d = p.to_str().unwrap();
+        let dirname = p.to_str().unwrap();
         let fd = FileData {
             filename: fname.to_string(),
             parent: fpath.to_string(),
@@ -60,8 +60,8 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         };
         // println!("{:?}", fd);
         if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
-            if last_path != d {
-                last_path = d.to_string();
+            if last_path != dirname {
+                last_path = dirname.to_string();
                 fdata.insert(FileData {
                     filename: "".to_string(),
                     parent: fpath.to_string(),
@@ -122,7 +122,9 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
+        let mut appconf = conf::AppConf::new(&None);
+        appconf.load_conf(Some(s));
+        let conf = appconf.get_conf();
         assert_eq!(
             true,
             is_ignored(&"/src/legacy/tvtime.sh".to_string(), &conf.ignore)
@@ -162,7 +164,9 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
+        let mut appconf = conf::AppConf::new(&None);
+        appconf.load_conf(Some(s));
+        let conf = appconf.get_conf();
         assert_eq!(
             false,
             is_ignored(&"/src/legacy.sh".to_string(), &conf.ignore)
@@ -187,7 +191,9 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
+        let mut appconf = conf::AppConf::new(&None);
+        appconf.load_conf(Some(s));
+        let conf = appconf.get_conf();
         assert_eq!(
             true,
             is_ignored(
@@ -211,7 +217,9 @@ ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
 
                 "#;
 
-        let conf = conf::AppConf::default().load_conf(Some(s)).get_conf();
+        let mut appconf = conf::AppConf::new(&None);
+        appconf.load_conf(Some(s));
+        let conf = appconf.get_conf();
         assert_eq!(
             false,
             is_ignored(

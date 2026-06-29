@@ -12,7 +12,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::{self, Conf};
+use crate::conf::Conf;
 use crate::filedata::{self, FileData};
 use crate::utils;
 use crate::utils::LinkStatus::*;
@@ -31,42 +31,25 @@ struct FileList {
     state: ListState,
 }
 
-impl Default for App {
-    fn default() -> Self {
-        let conf = conf::AppConf::default();
-        let tname = conf.conf.theme.clone();
-        Self {
-            conf: conf.get_conf(),
-            should_exit: false,
-            show_error: false,
-            show_theme: false,
-            theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
-            file_list: FileList {
-                items: [].to_vec(),
-                state: ListState::default().with_selected(Some(1)),
-            },
-        }
-    }
-}
-
 impl App {
-    pub fn init(mut self, conf: Conf) -> Self {
+    pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
         let fdata = filedata::load_files(&conf);
         let mut fdlist: Vec<FileData> = Vec::new();
         for f in fdata {
             fdlist.push(f);
         }
-        self.conf = conf;
-        self.should_exit = false;
-        self.show_error = false;
-        self.show_theme = false;
-        self.theme = Theme::new(tname.parse::<ThemeName>().unwrap());
-        self.file_list = FileList {
-            items: fdlist,
-            state: ListState::default().with_selected(Some(1)),
-        };
-        self
+        Self {
+            conf: conf,
+            should_exit: false,
+            show_error: false,
+            show_theme: false,
+            theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
+            file_list: FileList {
+                items: fdlist,
+                state: ListState::default().with_selected(Some(1)),
+            },
+        }
     }
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {

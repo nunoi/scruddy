@@ -1,6 +1,6 @@
 // use std::collections::{BTreeSet, HashMap};
 use clap::Parser;
-use std::{env, process::exit};
+use std::{env, path::PathBuf, process::exit};
 
 use crate::conf::AppConf;
 
@@ -12,6 +12,9 @@ pub mod utils;
 #[derive(Parser, Default, Debug)]
 #[command(author = "egsoft", version, about = "A scruffy script buddy")]
 pub struct Arguments {
+    #[arg(short, long)]
+    /// Configuration file
+    conf_file: Option<PathBuf>,
     #[arg(short, long)]
     /// Print basic summary without launching the text interface
     print: bool,
@@ -42,7 +45,9 @@ fn main() {
         .init()
         .unwrap();
 
-    let mut configuration = AppConf::default().load_conf(None);
+    let mut configuration: AppConf;
+    configuration = AppConf::new(&args.conf_file);
+    configuration.load_conf(None);
     configuration.update(&args);
     let conf = configuration.get_conf();
 
@@ -59,6 +64,6 @@ fn main() {
         exit(0);
     }
     println!("MODE: Ratatui mode.");
-    let app = ui::App::default().init(conf);
+    let app = ui::App::new(conf.clone());
     let _ = ratatui::run(|terminal| app.run(terminal));
 }
