@@ -2,10 +2,11 @@ use std::{fs, path::PathBuf, process::exit};
 
 use config::{Config, File, FileFormat};
 use ratatui_themes::ThemeName;
+use serde::{Deserialize, Serialize};
 
 use crate::Arguments;
 
-#[derive(Debug, serde::Deserialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Conf {
     pub source: String,
     pub dest: String,
@@ -31,7 +32,7 @@ impl AppConf {
         }
         Self {
             conf: Conf {
-                source: String::from("/home/user/source"),
+                source: String::from("/home/user/scripts_dir"),
                 dest: String::from("/home/user/bin"),
                 theme: String::from("CatppuccinMocha"),
                 min_depth: 1,
@@ -51,11 +52,15 @@ impl AppConf {
             config_str = s.to_string();
         } else {
             // let config_file = format!("config/settings.toml");
-            println!("Config file: {:?}", self.config_file);
+            println!("Using config file: {:?}", self.config_file);
             config_str = match fs::read_to_string(&self.config_file) {
                 Ok(s) => s,
-                Err(e) => {
-                    panic!("ERROR: {}", e);
+                Err(_e) => {
+                    let toml = toml::to_string(&self.conf);
+                    match toml {
+                        Ok(s) => s,
+                        Err(ee) => panic!("ERROR: {}", ee),
+                    }
                 }
             };
         }
@@ -98,8 +103,15 @@ impl AppConf {
         path
     }
 
-    pub fn get_conf(self) -> Conf {
-        self.conf
+    pub fn get_conf(&self) -> Conf {
+        self.conf.clone()
+    }
+
+    pub fn pretty_print_conf(self) {
+        let toml = toml::to_string_pretty(&self.conf).unwrap();
+        println!("\n##### start current config\n");
+        println!("{}", toml);
+        println!("##### end current config");
     }
 
     pub fn update(&mut self, args: &Arguments) {

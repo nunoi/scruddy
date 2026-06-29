@@ -27,6 +27,9 @@ pub struct Arguments {
     #[arg(short, long)]
     /// Theme to use; use 'list' to get list of themes; default is 'Catppucin Mocha'
     theme: Option<String>,
+    #[arg(short, long)]
+    /// Print basic summary without launching the text interface
+    info: bool,
 }
 
 // fn main() -> io::Result<()> {
@@ -50,17 +53,23 @@ fn main() {
     configuration.load_conf(None);
     configuration.update(&args);
     let conf = configuration.get_conf();
-
-    println!("{:?}", conf);
-
+    // println!("{:?}", conf);
     let fdata = filedata::load_files(&conf);
 
     if args.print {
+        // let path = env::current_dir().unwrap();
+        // println!("The current directory is {}", path.display());
+        println!("The source directory is {}", conf.source);
+        println!("The destination directory is {}", conf.dest);
+        filedata::pretty_print(fdata);
+        exit(0);
+    }
+    if args.info {
         let path = env::current_dir().unwrap();
         println!("The current directory is {}", path.display());
         println!("The source directory is {}", conf.source);
         println!("The destination directory is {}", conf.dest);
-        filedata::pretty_print(fdata);
+        configuration.pretty_print_conf();
         exit(0);
     }
     println!("MODE: Ratatui mode.");
