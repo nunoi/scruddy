@@ -12,7 +12,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::{self, Conf};
+use crate::conf::Conf;
 use crate::filedata::{self, FileData};
 use crate::utils;
 use crate::utils::LinkStatus::*;
@@ -31,9 +31,8 @@ struct FileList {
     state: ListState,
 }
 
-impl Default for App {
-    fn default() -> Self {
-        let conf = conf::get_conf(None);
+impl App {
+    pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
         let fdata = filedata::load_files(&conf);
         let mut fdlist: Vec<FileData> = Vec::new();
@@ -52,9 +51,7 @@ impl Default for App {
             },
         }
     }
-}
 
-impl App {
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
             let palette = self.theme.palette();
@@ -234,7 +231,7 @@ impl App {
             .enumerate()
             .map(|(i, file_item)| {
                 let color = alternate_colors(palette, i);
-                from(palette, file_item).bg(color)
+                from(palette, file_item, self.conf.dest.clone()).bg(color)
             })
             .collect();
 
@@ -329,12 +326,11 @@ const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
+fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {
     if value.is_dir {
         return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
     }
-    let conf = conf::get_conf(None);
-    let lnk = utils::get_link(&value.path_buf, &conf.dest);
+    let lnk = utils::get_link(&value.path_buf, &dest);
     let line = match lnk.status {
         InvalidLink | Error | NoLink => Line::styled(
             format!("   ✗ {}", value.path_buf.to_str().unwrap()),

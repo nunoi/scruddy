@@ -28,4 +28,4 @@ target
 # Added by user
 
 log.txt
-
+*.code-workspace
