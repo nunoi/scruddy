@@ -3,7 +3,7 @@ use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::conf::Conf;
+use crate::{conf::Conf, utils};
 
 #[derive(Debug, Clone)]
 pub struct FileData {
@@ -86,7 +86,7 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn pretty_print(fdata: BTreeSet<FileData>) {
+pub fn pretty_print(fdata: BTreeSet<FileData>, dest: String, full_paths: bool) {
     let mut last_path = "".to_string();
     // println!("{:?}", fdata);
     for file in &fdata {
@@ -97,7 +97,15 @@ pub fn pretty_print(fdata: BTreeSet<FileData>) {
         }
         if !file.path_buf.is_dir() {
             // println!("\t{} -> {:?}", file.filename, file.link);
-            println!("\t{}", file.filename);
+            // println!("\t{}", file.filename);
+            let lnk = utils::get_link(&file.path_buf, &dest);
+            if lnk.target.is_some() {
+                let txt = match full_paths {
+                    true => lnk.origin + " -> " + &lnk.target.unwrap(),
+                    _ => lnk.origin + " -> " + &lnk.target_filename.unwrap(),
+                };
+                println!("\t{}", txt);
+            }
         }
     }
 }

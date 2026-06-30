@@ -13,6 +13,9 @@ pub mod utils;
 #[command(author = "egsoft", version, about = "A scruffy script buddy")]
 pub struct Arguments {
     #[arg(short, long)]
+    /// Show absolute path for each file in source (affects basic summary only)
+    full_paths: bool,
+    #[arg(short, long)]
     /// Print basic summary without launching the text interface
     print: bool,
     #[arg(short, long)]
@@ -48,7 +51,7 @@ fn main() {
         // println!("The current directory is {}", path.display());
         println!("The source directory is {}", conf.source);
         println!("The destination directory is {}", conf.dest);
-        filedata::pretty_print(fdata);
+        filedata::pretty_print(fdata, conf.dest, args.full_paths);
         exit(0);
     }
     if args.info {
