@@ -122,7 +122,7 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let mut appconf = conf::AppConf::new(&None);
+        let mut appconf = conf::AppConf::new();
         appconf.load_conf(Some(s));
         let conf = appconf.get_conf();
         assert_eq!(
@@ -164,7 +164,7 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let mut appconf = conf::AppConf::new(&None);
+        let mut appconf = conf::AppConf::new();
         appconf.load_conf(Some(s));
         let conf = appconf.get_conf();
         assert_eq!(
@@ -191,7 +191,7 @@ ignore = [ "classdojo/",
 ]
                 "#;
 
-        let mut appconf = conf::AppConf::new(&None);
+        let mut appconf = conf::AppConf::new();
         appconf.load_conf(Some(s));
         let conf = appconf.get_conf();
         assert_eq!(
@@ -217,7 +217,7 @@ ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
 
                 "#;
 
-        let mut appconf = conf::AppConf::new(&None);
+        let mut appconf = conf::AppConf::new();
         appconf.load_conf(Some(s));
         let conf = appconf.get_conf();
         assert_eq!(

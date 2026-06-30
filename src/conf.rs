@@ -1,10 +1,7 @@
 use std::{fs, path::PathBuf, process::exit};
 
 use config::{Config, File, FileFormat};
-use ratatui_themes::ThemeName;
 use serde::{Deserialize, Serialize};
-
-use crate::Arguments;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Conf {
@@ -23,13 +20,7 @@ pub struct AppConf {
 }
 
 impl AppConf {
-    pub fn new(conf_file: &Option<PathBuf>) -> AppConf {
-        let cfg_file: PathBuf;
-        if let Some(f) = conf_file {
-            cfg_file = f.to_path_buf();
-        } else {
-            cfg_file = AppConf::get_default_config_file();
-        }
+    pub fn new() -> AppConf {
         Self {
             conf: Conf {
                 source: String::from("/home/user/scripts_dir"),
@@ -39,7 +30,7 @@ impl AppConf {
                 max_depth: 2,
                 ignore: [].to_vec(),
             },
-            config_file: cfg_file,
+            config_file: AppConf::get_default_config_file(),
             is_initialized: true,
         }
     }
@@ -51,8 +42,7 @@ impl AppConf {
         if let Some(s) = cfg_str {
             config_str = s.to_string();
         } else {
-            // let config_file = format!("config/settings.toml");
-            println!("Using config file: {:?}", self.config_file);
+            println!("Loading config file: {:?}", self.config_file);
             config_str = match fs::read_to_string(&self.config_file) {
                 Ok(s) => s,
                 Err(_e) => {
@@ -60,7 +50,15 @@ impl AppConf {
                     match toml {
                         Ok(s) => s,
                         Err(ee) => panic!("ERROR: {}", ee),
-                    }
+                    };
+                    println!(
+                        "Error: configuration file {:?} not found.",
+                        &self.config_file
+                    );
+                    println!("\nPlease create it with the following format:");
+                    self.pretty_print();
+                    println!("\nExiting program due to lack of configuration file.");
+                    exit(0);
                 }
             };
         }
@@ -95,10 +93,10 @@ impl AppConf {
             None => panic!("Configuration path not found"),
         };
         path.push("scruddy");
-        match std::fs::create_dir_all(&path) {
-            Ok(_a) => (),
-            Err(e) => panic!("ERROR: {}", e),
-        }
+        // match std::fs::create_dir_all(&path) {
+        //     Ok(_a) => (),
+        //     Err(e) => panic!("ERROR: {}", e),
+        // }
         // Ok(path)
         path
     }
@@ -107,30 +105,11 @@ impl AppConf {
         self.conf.clone()
     }
 
-    pub fn pretty_print_conf(self) {
+    pub fn pretty_print(&self) {
         let toml = toml::to_string_pretty(&self.conf).unwrap();
-        println!("\n##### start current config\n");
+        println!("\n##### start example config\n");
         println!("{}", toml);
-        println!("##### end current config");
-    }
-
-    pub fn update(&mut self, args: &Arguments) {
-        if let Some(min) = args.min_depth {
-            self.conf.min_depth = min;
-        }
-        if let Some(max) = args.max_depth {
-            self.conf.max_depth = max;
-        }
-        if let Some(theme) = &args.theme {
-            if theme == "list" {
-                println!("Available themes: ");
-                for theme in ThemeName::all() {
-                    println!("{}", theme.display_name());
-                }
-                exit(0);
-            }
-            self.conf.theme = theme.to_string();
-        }
+        println!("##### end example config");
     }
 }
 
