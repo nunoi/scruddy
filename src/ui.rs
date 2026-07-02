@@ -3,7 +3,7 @@ use std::error::Error;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style, Stylize};
+use ratatui::style::{Modifier, Style, Stylize};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
@@ -229,9 +229,9 @@ impl App {
             .items
             .iter()
             .enumerate()
-            .map(|(i, file_item)| {
-                let color = alternate_colors(palette, i);
-                from(palette, file_item, self.conf.dest.clone()).bg(color)
+            .map(|(_i, file_item)| {
+                // let color = alternate_colors(palette, i);
+                from(palette, file_item, self.conf.dest.clone()) // .bg(color)
             })
             .collect();
 
@@ -317,13 +317,13 @@ impl App {
     }
 }
 
-const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
-    if i.is_multiple_of(2) {
-        palette.bg
-    } else {
-        palette.bg
-    }
-}
+// const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
+//     if i.is_multiple_of(2) {
+//         palette.bg
+//     } else {
+//         palette.bg
+//     }
+// }
 
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {

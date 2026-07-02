@@ -1,4 +1,3 @@
-// use std::collections::{BTreeSet, HashMap};
 use clap::Parser;
 use std::{env, process::exit};
 
@@ -23,7 +22,6 @@ pub struct Arguments {
     info: bool,
 }
 
-// fn main() -> io::Result<()> {
 fn main() {
     let args = Arguments::parse();
     println!("{:?}", args);
@@ -39,11 +37,9 @@ fn main() {
         .init()
         .unwrap();
 
-    let mut configuration: AppConf;
-    configuration = AppConf::new();
+    let mut configuration: AppConf = AppConf::new();
     configuration.load_conf(None);
     let conf = configuration.get_conf();
-    // println!("{:?}", conf);
     let fdata = filedata::load_files(&conf);
 
     if args.print {
@@ -55,10 +51,11 @@ fn main() {
         exit(0);
     }
     if args.info {
+        println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
-        println!("The current directory is {}", path.display());
-        println!("The source directory is {}", conf.source);
-        println!("The destination directory is {}", conf.dest);
+        println!("Current directory: {}", path.display());
+        println!("Source directory: {}", conf.source);
+        println!("Destination directory: {}", conf.dest);
         exit(0);
     }
     println!("MODE: Ratatui mode.");

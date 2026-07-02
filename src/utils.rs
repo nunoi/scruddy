@@ -3,7 +3,7 @@ use std::{fs, path::PathBuf};
 
 use log::error;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum LinkStatus {
     Error,       // Some error
     NoExist,     // File does not exist
@@ -21,41 +21,51 @@ pub struct LinkData {
     pub target_filename: Option<String>,
 }
 
+impl LinkData {
+    pub fn default() -> Self {
+        Self {
+            status: LinkStatus::NoExist,
+            origin: "".to_string(),
+            origin_filename: "".to_string(),
+            target: None,
+            target_filename: None,
+        }
+    }
+}
+
 pub fn get_link(orig: &PathBuf, dest: &str) -> LinkData {
-    let mut ld = LinkData {
-        status: LinkStatus::NoExist,
-        origin: "".to_string(),
-        origin_filename: "".to_string(),
-        target: None,
-        target_filename: None,
-    };
+    let mut ld = LinkData::default();
     let paths = std::fs::read_dir(dest).unwrap();
     for p in paths {
-        let pp = p.unwrap();
-        let f: String = pp.file_name().to_str().unwrap().into();
-        if orig.file_name().unwrap().display().to_string() == f {
-            // println!("Found file with same name in {}: {}", dest, f);
-            // println!("pp.path: {:?}", pp.path());
-            match fs::read_link(pp.path()) {
-                Ok(r) => {
-                    ld.target = Some(r.to_str().unwrap().to_string());
-                    ld.target_filename = Some(r.file_name().unwrap().to_str().unwrap().to_string());
-                    ld.origin = pp.path().display().to_string();
-                    ld.origin_filename = pp.file_name().display().to_string();
-                    if r.file_name().unwrap().to_str() == orig.file_name().unwrap().to_str() {
-                        ld.status = LinkStatus::ValidLink;
-                    } else {
-                        ld.status = LinkStatus::InvalidLink;
+        if let Ok(filepath) = p {
+            let f: String = filepath.file_name().to_str().unwrap().into();
+            if orig.file_name().unwrap().display().to_string() == f {
+                // println!("Found file with same name in {}: {}", dest, f);
+                // println!("pp.path: {:?}", pp.path());
+                match fs::read_link(filepath.path()) {
+                    Ok(r) => {
+                        ld.target = Some(r.to_str().unwrap().to_string());
+                        ld.target_filename =
+                            Some(r.file_name().unwrap().to_str().unwrap().to_string());
+                        ld.origin = filepath.path().display().to_string();
+                        ld.origin_filename = filepath.file_name().display().to_string();
+                        if r.file_name().unwrap().to_str() == orig.file_name().unwrap().to_str() {
+                            ld.status = LinkStatus::ValidLink;
+                        } else {
+                            ld.status = LinkStatus::InvalidLink;
+                        }
                     }
-                }
-                Err(_e) => {
-                    if pp.path().is_file() {
-                        ld.status = LinkStatus::NoLink;
-                    } else {
-                        ld.status = LinkStatus::Error;
+                    Err(_e) => {
+                        if filepath.path().is_file() {
+                            ld.origin = filepath.path().display().to_string();
+                            ld.origin_filename = filepath.file_name().display().to_string();
+                            ld.status = LinkStatus::NoLink;
+                        } else {
+                            ld.status = LinkStatus::Error;
+                        }
                     }
-                }
-            };
+                };
+            }
         }
     }
     // println!("symlink: {:?}", ld);

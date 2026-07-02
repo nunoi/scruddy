@@ -3,7 +3,11 @@ use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::{conf::Conf, utils};
+use crate::utils::LinkStatus::*;
+use crate::{
+    conf::Conf,
+    utils::{self},
+};
 
 #[derive(Debug, Clone)]
 pub struct FileData {
@@ -37,6 +41,7 @@ impl Eq for FileData {}
 
 pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     let mut fdata = BTreeSet::new();
+    // let mut last_path = "".to_string();
     for file in WalkDir::new(&conf.source)
         .sort_by_file_name()
         .min_depth(conf.min_depth)
@@ -48,30 +53,23 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         if !p.is_executable() {
             continue;
         }
-        let mut last_path = "".to_string();
-        let fname = p.file_name().unwrap().to_str().unwrap();
-        let fpath = p.parent().unwrap().to_str().unwrap();
-        let dirname = p.to_str().unwrap();
-        let fd = FileData {
-            filename: fname.to_string(),
-            parent: fpath.to_string(),
-            path_buf: p.clone(),
-            is_dir: false,
-        };
-        // println!("{:?}", fd);
-        if !is_ignored(&fd.path_buf.to_str().unwrap(), &conf.ignore) {
-            if last_path != dirname {
-                last_path = dirname.to_string();
-                fdata.insert(FileData {
-                    filename: "".to_string(),
-                    parent: fpath.to_string(),
-                    path_buf: PathBuf::default(),
-                    is_dir: true,
-                });
-            }
-            fdata.insert(fd);
-        } else {
-            // println!("Ignoring: {} - {}", fname, fpath);
+        if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
+            let fname = p.file_name().unwrap().to_str().unwrap().to_string();
+            let fpath = p.parent().unwrap().to_str().unwrap().to_string();
+            // Hack: for every file, add its parent folder
+            // duplicates are eliminated by the Set
+            fdata.insert(FileData {
+                filename: "".to_string(),
+                parent: fpath.clone(),
+                path_buf: PathBuf::default(),
+                is_dir: true,
+            });
+            fdata.insert(FileData {
+                filename: fname,
+                parent: fpath,
+                path_buf: p.clone(),
+                is_dir: false,
+            });
         }
     }
     fdata
@@ -88,7 +86,6 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
 
 pub fn pretty_print(fdata: BTreeSet<FileData>, dest: String, full_paths: bool) {
     let mut last_path = "".to_string();
-    // println!("{:?}", fdata);
     for file in &fdata {
         if file.parent != last_path {
             println!("{}", file.parent);
@@ -96,14 +93,33 @@ pub fn pretty_print(fdata: BTreeSet<FileData>, dest: String, full_paths: bool) {
             continue;
         }
         if !file.path_buf.is_dir() {
-            // println!("\t{} -> {:?}", file.filename, file.link);
-            // println!("\t{}", file.filename);
             let lnk = utils::get_link(&file.path_buf, &dest);
-            if lnk.target.is_some() {
-                let txt = match full_paths {
-                    true => lnk.origin + " -> " + &lnk.target.unwrap(),
-                    _ => lnk.origin + " -> " + &lnk.target_filename.unwrap(),
-                };
+            // println!("{:?}", lnk);
+            let mut status_str = "".to_string();
+            let mut target_str = "".to_string();
+            let origin_str = lnk.origin;
+            match lnk.status {
+                utils::LinkStatus::ValidLink => {
+                    status_str = "✓ ".to_string();
+                    if full_paths {
+                        target_str = lnk.target.unwrap();
+                    } else {
+                        target_str = lnk.target_filename.unwrap();
+                    }
+                }
+                utils::LinkStatus::InvalidLink => {
+                    status_str = "✗ ".to_string();
+                    target_str = lnk.target.unwrap();
+                }
+                utils::LinkStatus::NoLink => {
+                    status_str = "✗ ".to_string();
+                    // origin_str = lnk.origin;
+                    target_str = "[NO LINK]".to_string();
+                }
+                _ => (),
+            };
+            if lnk.status == ValidLink || lnk.status == InvalidLink || lnk.status == NoLink {
+                let txt = status_str + &origin_str + " -> " + &target_str;
                 println!("\t{}", txt);
             }
         }
