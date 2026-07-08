@@ -45,17 +45,17 @@ fn main() {
     if args.print {
         // let path = env::current_dir().unwrap();
         // println!("The current directory is {}", path.display());
-        println!("The source directory is {}", conf.source);
-        println!("The destination directory is {}", conf.dest);
-        filedata::pretty_print(fdata, conf.dest, args.full_paths);
+        println!("The source directory is {}", conf.dscripts);
+        println!("The destination directory is {}", conf.dlinks);
+        filedata::pretty_print(fdata, conf.dlinks, args.full_paths);
         exit(0);
     }
     if args.info {
         println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
         println!("Current directory: {}", path.display());
-        println!("Source directory: {}", conf.source);
-        println!("Destination directory: {}", conf.dest);
+        println!("Source directory: {}", conf.dscripts);
+        println!("Destination directory: {}", conf.dlinks);
         exit(0);
     }
     println!("MODE: Ratatui mode.");

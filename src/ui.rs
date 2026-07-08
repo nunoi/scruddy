@@ -153,16 +153,16 @@ impl App {
     /// Changes the status of the selected list item
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
+            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
             match lnk.status {
                 utils::LinkStatus::ValidLink => {
-                    let mut lname = self.conf.dest.clone();
+                    let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
                     utils::remove_link(lname);
                 }
                 utils::LinkStatus::NoExist => {
-                    let mut lname = self.conf.dest.clone();
+                    let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
                     if let Some(_lname) =
@@ -231,7 +231,7 @@ impl App {
             .enumerate()
             .map(|(_i, file_item)| {
                 // let color = alternate_colors(palette, i);
-                from(palette, file_item, self.conf.dest.clone()) // .bg(color)
+                from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
             })
             .collect();
 
@@ -255,7 +255,7 @@ impl App {
         let palette = self.theme.palette();
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
+            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
             let mut txt = String::from("");
             if lnk.target.is_some() {
                 txt = lnk.origin + " -> " + &lnk.target.unwrap();
@@ -276,7 +276,7 @@ impl App {
                 }
                 utils::LinkStatus::NoExist => Line::from(vec![
                     Span::styled("No file nor link exists in ", Style::default()),
-                    Span::styled(self.conf.dest.to_string(), Style::default()),
+                    Span::styled(self.conf.dlinks.to_string(), Style::default()),
                 ]),
             }
         } else {

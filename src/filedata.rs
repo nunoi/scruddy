@@ -3,7 +3,7 @@ use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::utils::LinkStatus::*;
+use crate::utils::{LinkData, LinkStatus::*};
 use crate::{
     conf::Conf,
     utils::{self},
@@ -13,8 +13,13 @@ use crate::{
 pub struct FileData {
     pub filename: String,
     pub parent: String,
+    // pub vparent: String,
     pub path_buf: PathBuf,
     pub is_dir: bool,
+    // pub islink: bool,
+    // pub link: Option<LinkData>,
+    // pub inscripts: bool,
+    // pub inlinks: bool,
 }
 
 impl Ord for FileData {
@@ -42,7 +47,7 @@ impl Eq for FileData {}
 pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
     let mut fdata = BTreeSet::new();
     // let mut last_path = "".to_string();
-    for file in WalkDir::new(&conf.source)
+    for file in WalkDir::new(&conf.dscripts)
         .sort_by_file_name()
         .min_depth(conf.min_depth)
         .max_depth(conf.max_depth)
@@ -136,8 +141,8 @@ mod tests {
         let s = r#"
 title = "scruddy configuration file"
 theme = "CatppuccinMocha"
-source = "/home/user/src/bash-scripts/src"
-dest = "/home/user/tmp/scruddy"
+dscripts = "/home/user/src/bash-scripts/src"
+dlinks = "/home/user/tmp/scruddy"
 min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
@@ -178,8 +183,8 @@ ignore = [ "classdojo/",
         let s = r#"
 title = "scruddy configuration file"
 theme = "CatppuccinMocha"
-source = "/home/user/src/bash-scripts/src"
-dest = "/home/user/tmp/scruddy"
+dscripts = "/home/user/src/bash-scripts/src"
+dlinks = "/home/user/tmp/scruddy"
 min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
@@ -203,8 +208,8 @@ ignore = [ "classdojo/",
         let s = r#"
 title = "scruddy configuration file"
 theme = "CatppuccinMocha"
-source = "/home/user/src/bash-scripts/src"
-dest = "/home/user/tmp/scruddy"
+dscripts = "/home/user/src/bash-scripts/src"
+dlinks = "/home/user/tmp/scruddy"
 min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/", 
@@ -233,8 +238,8 @@ ignore = [ "classdojo/",
         let s = r#"
 title = "scruddy configuration file"
 theme = "CatppuccinMocha"
-source = "/home/user/src/bash-scripts/src"
-dest = "/home/user//tmp/scruddy"
+dscripts = "/home/user/src/bash-scripts/src"
+dlinks = "/home/user//tmp/scruddy"
 min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]

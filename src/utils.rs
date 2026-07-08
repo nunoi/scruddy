@@ -3,7 +3,7 @@ use std::{fs, path::PathBuf};
 
 use log::error;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum LinkStatus {
     Error,       // Some error
     NoExist,     // File does not exist
@@ -12,7 +12,7 @@ pub enum LinkStatus {
     ValidLink,   // Link to target
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct LinkData {
     pub status: LinkStatus,
     pub origin: String,
