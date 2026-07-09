@@ -1,9 +1,10 @@
-use std::{cmp::Ordering, collections::BTreeSet, path::PathBuf};
+use std::fs;
+use std::{cmp::Ordering, collections::BTreeMap, path::PathBuf};
 
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
-use crate::utils::{LinkData, LinkStatus::*};
+use crate::utils::LinkStatus::{self, *};
 use crate::{
     conf::Conf,
     utils::{self},
@@ -16,10 +17,11 @@ pub struct FileData {
     pub vparent: String,
     pub path_buf: PathBuf,
     pub is_dir: bool,
-    // pub islink: bool,
-    pub link: Option<LinkData>,
+    pub is_link: bool,
     pub in_scripts: bool,
     pub in_links: bool,
+    pub link: String,
+    pub status: LinkStatus,
 }
 
 impl Ord for FileData {
@@ -44,8 +46,8 @@ impl PartialEq for FileData {
 
 impl Eq for FileData {}
 
-pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
-    let mut fdata = BTreeSet::new();
+pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
+    let mut fdata = BTreeMap::new();
     // let mut last_path = "".to_string();
     for file in WalkDir::new(&conf.dscripts)
         .sort_by_file_name()
@@ -61,45 +63,85 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
             let fname = p.file_name().unwrap().to_str().unwrap().to_string();
             let fpath = p.parent().unwrap().to_str().unwrap().to_string();
-            // Hack: for every file, add its parent folder
-            // duplicates are eliminated by the Set
-            fdata.insert(FileData {
-                filename: "".to_string(),
-                parent: fpath.clone(),
-                vparent: fpath.clone(),
-                path_buf: PathBuf::default(),
-                is_dir: true,
-                in_links: false,
-                in_scripts: true,
-                link: None,
-            });
-            let mut fd = FileData {
-                filename: fname,
+            let fd = FileData {
+                filename: fname.clone(),
                 parent: fpath.clone(),
                 vparent: fpath.clone(),
                 path_buf: p.clone(),
                 is_dir: false,
+                is_link: false,
                 in_links: false,
                 in_scripts: true,
-                link: None,
+                link: "".to_string(),
+                status: ValidNoLink,
             };
-            let lnk = utils::get_link(&p, &conf.dlinks);
-            match lnk.status {
-                ValidLink | InvalidLink => {
-                    fd.in_links = true;
-                    fd.link = Some(lnk);
-                }
-                NoLink => {
-                    fd.in_links = true;
-                    fd.in_scripts = false;
-                    fd.link = Some(lnk);
-                }
-                // file does not exist or some error occurred
-                _ => (),
-            }
-            fdata.insert(fd);
+            fdata.insert(fname.clone(), fd);
         }
     }
+    let paths = std::fs::read_dir(&conf.dlinks).unwrap();
+    for p in paths {
+        if let Ok(filepath) = p {
+            // println!("filepath: {:?}", filepath.file_name());
+            let fname: String = filepath.file_name().display().to_string();
+            if let Some(script) = fdata.get_mut(&fname) {
+                if script.filename == fname {
+                    // println!("Found file with same name in {}: {}", dest, f);
+                    // println!("pp.path: {:?}", pp.path());
+                    match fs::read_link(filepath.path()) {
+                        Ok(r) => {
+                            script.in_links = true;
+                            script.link = r.display().to_string();
+                            if r.display().to_string() == script.path_buf.display().to_string() {
+                                script.status = LinkStatus::ValidLink;
+                            } else {
+                                script.status = LinkStatus::EInvalidLink;
+                            }
+                        }
+                        Err(_e) => {
+                            if filepath.path().is_file() {
+                                script.status = LinkStatus::ENotLink;
+                            } else if !filepath.path().exists() {
+                                script.status = LinkStatus::ValidNoLink;
+                            } else {
+                                script.status = LinkStatus::Error;
+                            }
+                        }
+                    };
+                }
+            } else {
+                let mut fdlink = FileData {
+                    filename: fname.clone(),
+                    parent: filepath.path().display().to_string(),
+                    vparent: filepath.path().display().to_string(),
+                    path_buf: filepath.path(),
+                    is_dir: false,
+                    is_link: false,
+                    in_links: true,
+                    in_scripts: false,
+                    link: "".to_string(),
+                    status: ENotLink,
+                };
+                match fs::read_link(filepath.path()) {
+                    Ok(r) => {
+                        fdlink.in_links = true;
+                        fdlink.link = r.display().to_string();
+                        fdlink.status = LinkStatus::EInvalidLink;
+                    }
+                    Err(_e) => {
+                        if filepath.path().is_file() {
+                            fdlink.status = LinkStatus::ENotLink;
+                        } else if !filepath.path().exists() {
+                            fdlink.status = LinkStatus::ValidNoLink;
+                        } else {
+                            fdlink.status = LinkStatus::Error;
+                        }
+                    }
+                };
+                fdata.insert(format!("links_{}", fname), fdlink);
+            }
+        }
+    }
+
     fdata
 }
 
@@ -112,47 +154,56 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn pretty_print(fdata: BTreeSet<FileData>, dest: String, full_paths: bool) {
-    let mut last_path = "".to_string();
-    for file in fdata {
-        if file.parent != last_path {
-            println!("{}", file.parent);
-            last_path = file.parent.clone();
-            continue;
-        }
+pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
+    for (_fname, file) in fdata {
+        let mut status_str = "".to_string();
+        let mut symbol_str = " -> ".to_string();
+        let mut origin_str = "".to_string();
+        let mut target_str = "".to_string();
         if !file.path_buf.is_dir() {
             // let lnk = utils::get_link(&file.path_buf, &dest);
             // println!("{:?}", lnk);
-            let origin_str = file.filename;
-            let mut status_str = "".to_string();
-            let mut target_str = "".to_string();
-            if let Some(lnk) = file.link {
-                match lnk.status {
-                    utils::LinkStatus::ValidLink => {
-                        status_str = "✓ ".to_string();
-                        if full_paths {
-                            target_str = lnk.target.unwrap();
-                        } else {
-                            target_str = lnk.target_filename.unwrap();
-                        }
-                    }
-                    utils::LinkStatus::InvalidLink => {
-                        status_str = "✗ ".to_string();
-                        target_str = lnk.target.unwrap();
-                    }
-                    utils::LinkStatus::NoLink => {
-                        status_str = "✗ ".to_string();
-                        // origin_str = lnk.origin;
-                        target_str = "[NO LINK]".to_string();
-                    }
-                    _ => (),
-                };
-            }
-            // if lnk.status == ValidLink || lnk.status == InvalidLink || lnk.status == NoLink {
-            let txt = status_str + &origin_str + " -> " + &target_str;
-            println!("\t{}", txt);
-            //}
+            match file.status {
+                utils::LinkStatus::ValidLink => {
+                    status_str = "✓ ".to_string();
+                    origin_str = file.filename;
+                    // if full_paths {
+                    //     target_str = lnk.target.unwrap();
+                    // } else {
+                    //     target_str = lnk.target_filename.unwrap();
+                    // }
+                    target_str = file.link;
+                }
+                utils::LinkStatus::EInvalidLink => {
+                    origin_str = file.filename.clone();
+                    status_str = "✗ ".to_string();
+                    target_str = format!("{} [EXISTING LINK] ", file.link);
+                }
+                utils::LinkStatus::ENotLink => {
+                    status_str = "✗ ".to_string();
+                    origin_str = file.filename;
+                    symbol_str = "  ".to_string();
+                    target_str = "[EXISTING FILE]".to_string();
+                }
+                utils::LinkStatus::ValidNoLink => {
+                    status_str = "[NO LINK]".to_string();
+                    origin_str = "".to_string();
+                    target_str = file.path_buf.display().to_string();
+                }
+                utils::LinkStatus::ENoFile => {
+                    status_str = "✗ ".to_string();
+                    origin_str = "[NO FILE]".to_string();
+                    target_str = file.path_buf.display().to_string();
+                }
+                utils::LinkStatus::Error => {
+                    status_str = "✗ ".to_string();
+                    origin_str = "[ERROR]".to_string();
+                    target_str = file.path_buf.display().to_string();
+                }
+            };
         }
+        let txt = status_str + &origin_str + &symbol_str + &target_str;
+        println!("{}", txt);
     }
 }
 

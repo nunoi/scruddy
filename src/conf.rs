@@ -32,7 +32,7 @@ impl AppConf {
                 max_depth: 2,
                 ignore: [].to_vec(),
             },
-            config_file: AppConf::get_default_config_file(),
+            config_file: AppConf::get_config_filename(),
             is_initialized: true,
         }
     }
@@ -44,7 +44,7 @@ impl AppConf {
         if let Some(s) = cfg_str {
             config_str = s.to_string();
         } else {
-            println!("Loading config file: {:?}", self.config_file);
+            // println!("Loading config file: {:?}", self.config_file);
             config_str = match fs::read_to_string(&self.config_file) {
                 Ok(s) => s,
                 Err(_e) => {
@@ -83,7 +83,7 @@ impl AppConf {
         };
     }
 
-    fn get_default_config_file() -> PathBuf {
+    pub fn get_config_filename() -> PathBuf {
         let mut f = AppConf::get_app_config_path();
         f.push("settings.toml");
         f

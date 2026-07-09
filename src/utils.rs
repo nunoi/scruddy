@@ -5,11 +5,12 @@ use log::error;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum LinkStatus {
-    Error,       // Some error
-    NoExist,     // File does not exist
-    NoLink,      // File exists but is not a link
-    InvalidLink, // Link exists but not to target
-    ValidLink,   // Link to target
+    Error,        // Some error
+    ENoFile,      // File does not exist
+    ENotLink,     // File exists but is not a link
+    EInvalidLink, // Link exists but not to target
+    ValidLink,    // Link to target
+    ValidNoLink,  // No link exists to script but can be created
 }
 
 #[derive(Debug, Clone)]
@@ -24,7 +25,7 @@ pub struct LinkData {
 impl LinkData {
     pub fn default() -> Self {
         Self {
-            status: LinkStatus::NoExist,
+            status: LinkStatus::ENoFile,
             origin: "".to_string(),
             origin_filename: "".to_string(),
             target: None,
@@ -52,14 +53,18 @@ pub fn get_link(orig: &PathBuf, dest: &str) -> LinkData {
                         if r.file_name().unwrap().to_str() == orig.file_name().unwrap().to_str() {
                             ld.status = LinkStatus::ValidLink;
                         } else {
-                            ld.status = LinkStatus::InvalidLink;
+                            ld.status = LinkStatus::EInvalidLink;
                         }
                     }
                     Err(_e) => {
                         if filepath.path().is_file() {
                             ld.origin = filepath.path().display().to_string();
                             ld.origin_filename = filepath.file_name().display().to_string();
-                            ld.status = LinkStatus::NoLink;
+                            ld.status = LinkStatus::ENotLink;
+                        } else if !filepath.path().exists() {
+                            ld.origin = filepath.path().display().to_string();
+                            ld.origin_filename = filepath.file_name().display().to_string();
+                            ld.status = LinkStatus::ValidNoLink;
                         } else {
                             ld.status = LinkStatus::Error;
                         }

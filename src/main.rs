@@ -12,9 +12,6 @@ pub mod utils;
 #[command(author = "egsoft", version, about = "A scruffy script buddy")]
 pub struct Arguments {
     #[arg(short, long)]
-    /// Show absolute path for each file in source (affects basic summary only)
-    full_paths: bool,
-    #[arg(short, long)]
     /// Print basic summary without launching the text interface
     print: bool,
     #[arg(short, long)]
@@ -24,8 +21,6 @@ pub struct Arguments {
 
 fn main() {
     let args = Arguments::parse();
-    println!("{:?}", args);
-    // exit(0);
 
     let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
     let be_quiet = true;
@@ -42,20 +37,20 @@ fn main() {
     let conf = configuration.get_conf();
     let fdata = filedata::load_files(&conf);
 
-    // if args.print {
-    // let path = env::current_dir().unwrap();
-    // println!("The current directory is {}", path.display());
-    println!("The source directory is {}", conf.dscripts);
-    println!("The destination directory is {}", conf.dlinks);
-    filedata::pretty_print(fdata, conf.dlinks, args.full_paths);
-    exit(0);
-    // }
+    if args.print {
+        filedata::pretty_print(fdata);
+        exit(0);
+    }
     if args.info {
+        println!(
+            "Configuration file: {}",
+            AppConf::get_config_filename().display().to_string()
+        );
         println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
         println!("Current directory: {}", path.display());
-        println!("Source directory: {}", conf.dscripts);
-        println!("Destination directory: {}", conf.dlinks);
+        println!("The scripts directory is {}", conf.dscripts);
+        println!("The links directory is {}", conf.dlinks);
         exit(0);
     }
     println!("MODE: Ratatui mode.");
