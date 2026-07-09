@@ -34,6 +34,7 @@ impl LinkData {
     }
 }
 
+// TODO: remove this function and replace callers as appropriate (ui.rs)
 pub fn get_link(orig: &PathBuf, dest: &str) -> LinkData {
     let mut ld = LinkData::default();
     let paths = std::fs::read_dir(dest).unwrap();
