@@ -167,11 +167,6 @@ pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
                 utils::LinkStatus::ValidLink => {
                     status_str = "✓ ".to_string();
                     origin_str = file.filename;
-                    // if full_paths {
-                    //     target_str = lnk.target.unwrap();
-                    // } else {
-                    //     target_str = lnk.target_filename.unwrap();
-                    // }
                     target_str = file.link;
                 }
                 utils::LinkStatus::EInvalidLink => {

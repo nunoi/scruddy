@@ -47,7 +47,7 @@ impl App {
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             file_list: FileList {
                 items: fdlist,
-                state: ListState::default().with_selected(Some(1)),
+                state: ListState::default().with_selected(Some(0)),
             },
         }
     }
