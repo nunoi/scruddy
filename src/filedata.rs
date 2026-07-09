@@ -13,13 +13,13 @@ use crate::{
 pub struct FileData {
     pub filename: String,
     pub parent: String,
-    // pub vparent: String,
+    pub vparent: String,
     pub path_buf: PathBuf,
     pub is_dir: bool,
     // pub islink: bool,
-    // pub link: Option<LinkData>,
-    // pub inscripts: bool,
-    // pub inlinks: bool,
+    pub link: Option<LinkData>,
+    pub in_scripts: bool,
+    pub in_links: bool,
 }
 
 impl Ord for FileData {
@@ -66,15 +66,38 @@ pub fn load_files(conf: &Conf) -> BTreeSet<FileData> {
             fdata.insert(FileData {
                 filename: "".to_string(),
                 parent: fpath.clone(),
+                vparent: fpath.clone(),
                 path_buf: PathBuf::default(),
                 is_dir: true,
+                in_links: false,
+                in_scripts: true,
+                link: None,
             });
-            fdata.insert(FileData {
+            let mut fd = FileData {
                 filename: fname,
-                parent: fpath,
+                parent: fpath.clone(),
+                vparent: fpath.clone(),
                 path_buf: p.clone(),
                 is_dir: false,
-            });
+                in_links: false,
+                in_scripts: true,
+                link: None,
+            };
+            let lnk = utils::get_link(&p, &conf.dlinks);
+            match lnk.status {
+                ValidLink | InvalidLink => {
+                    fd.in_links = true;
+                    fd.link = Some(lnk);
+                }
+                NoLink => {
+                    fd.in_links = true;
+                    fd.in_scripts = false;
+                    fd.link = Some(lnk);
+                }
+                // file does not exist or some error occurred
+                _ => (),
+            }
+            fdata.insert(fd);
         }
     }
     fdata
@@ -91,42 +114,44 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
 
 pub fn pretty_print(fdata: BTreeSet<FileData>, dest: String, full_paths: bool) {
     let mut last_path = "".to_string();
-    for file in &fdata {
+    for file in fdata {
         if file.parent != last_path {
             println!("{}", file.parent);
             last_path = file.parent.clone();
             continue;
         }
         if !file.path_buf.is_dir() {
-            let lnk = utils::get_link(&file.path_buf, &dest);
+            // let lnk = utils::get_link(&file.path_buf, &dest);
             // println!("{:?}", lnk);
+            let origin_str = file.filename;
             let mut status_str = "".to_string();
             let mut target_str = "".to_string();
-            let origin_str = lnk.origin;
-            match lnk.status {
-                utils::LinkStatus::ValidLink => {
-                    status_str = "✓ ".to_string();
-                    if full_paths {
-                        target_str = lnk.target.unwrap();
-                    } else {
-                        target_str = lnk.target_filename.unwrap();
+            if let Some(lnk) = file.link {
+                match lnk.status {
+                    utils::LinkStatus::ValidLink => {
+                        status_str = "✓ ".to_string();
+                        if full_paths {
+                            target_str = lnk.target.unwrap();
+                        } else {
+                            target_str = lnk.target_filename.unwrap();
+                        }
                     }
-                }
-                utils::LinkStatus::InvalidLink => {
-                    status_str = "✗ ".to_string();
-                    target_str = lnk.target.unwrap();
-                }
-                utils::LinkStatus::NoLink => {
-                    status_str = "✗ ".to_string();
-                    // origin_str = lnk.origin;
-                    target_str = "[NO LINK]".to_string();
-                }
-                _ => (),
-            };
-            if lnk.status == ValidLink || lnk.status == InvalidLink || lnk.status == NoLink {
-                let txt = status_str + &origin_str + " -> " + &target_str;
-                println!("\t{}", txt);
+                    utils::LinkStatus::InvalidLink => {
+                        status_str = "✗ ".to_string();
+                        target_str = lnk.target.unwrap();
+                    }
+                    utils::LinkStatus::NoLink => {
+                        status_str = "✗ ".to_string();
+                        // origin_str = lnk.origin;
+                        target_str = "[NO LINK]".to_string();
+                    }
+                    _ => (),
+                };
             }
+            // if lnk.status == ValidLink || lnk.status == InvalidLink || lnk.status == NoLink {
+            let txt = status_str + &origin_str + " -> " + &target_str;
+            println!("\t{}", txt);
+            //}
         }
     }
 }

@@ -42,14 +42,14 @@ fn main() {
     let conf = configuration.get_conf();
     let fdata = filedata::load_files(&conf);
 
-    if args.print {
-        // let path = env::current_dir().unwrap();
-        // println!("The current directory is {}", path.display());
-        println!("The source directory is {}", conf.dscripts);
-        println!("The destination directory is {}", conf.dlinks);
-        filedata::pretty_print(fdata, conf.dlinks, args.full_paths);
-        exit(0);
-    }
+    // if args.print {
+    // let path = env::current_dir().unwrap();
+    // println!("The current directory is {}", path.display());
+    println!("The source directory is {}", conf.dscripts);
+    println!("The destination directory is {}", conf.dlinks);
+    filedata::pretty_print(fdata, conf.dlinks, args.full_paths);
+    exit(0);
+    // }
     if args.info {
         println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
