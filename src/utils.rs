@@ -34,50 +34,6 @@ impl LinkData {
     }
 }
 
-// TODO: remove this function and replace callers as appropriate (ui.rs)
-pub fn get_link(orig: &PathBuf, dest: &str) -> LinkData {
-    let mut ld = LinkData::default();
-    let paths = std::fs::read_dir(dest).unwrap();
-    for p in paths {
-        if let Ok(filepath) = p {
-            let f: String = filepath.file_name().to_str().unwrap().into();
-            if orig.file_name().unwrap().display().to_string() == f {
-                // println!("Found file with same name in {}: {}", dest, f);
-                // println!("pp.path: {:?}", pp.path());
-                match fs::read_link(filepath.path()) {
-                    Ok(r) => {
-                        ld.target = Some(r.to_str().unwrap().to_string());
-                        ld.target_filename =
-                            Some(r.file_name().unwrap().to_str().unwrap().to_string());
-                        ld.origin = filepath.path().display().to_string();
-                        ld.origin_filename = filepath.file_name().display().to_string();
-                        if r.file_name().unwrap().to_str() == orig.file_name().unwrap().to_str() {
-                            ld.status = LinkStatus::ValidLink;
-                        } else {
-                            ld.status = LinkStatus::EInvalidLink;
-                        }
-                    }
-                    Err(_e) => {
-                        if filepath.path().is_file() {
-                            ld.origin = filepath.path().display().to_string();
-                            ld.origin_filename = filepath.file_name().display().to_string();
-                            ld.status = LinkStatus::ENotLink;
-                        } else if !filepath.path().exists() {
-                            ld.origin = filepath.path().display().to_string();
-                            ld.origin_filename = filepath.file_name().display().to_string();
-                            ld.status = LinkStatus::ValidNoLink;
-                        } else {
-                            ld.status = LinkStatus::Error;
-                        }
-                    }
-                };
-            }
-        }
-    }
-    // println!("symlink: {:?}", ld);
-    ld
-}
-
 pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
     let t = target.to_str().unwrap();
     match unix_fs::symlink(t, &lname) {

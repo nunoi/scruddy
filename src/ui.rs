@@ -31,14 +31,19 @@ struct FileList {
     state: ListState,
 }
 
+fn load_file_items(conf: &Conf) -> Vec<FileData> {
+    let fdata = filedata::load_files(conf);
+    let mut fdlist: Vec<FileData> = Vec::new();
+    for (_fname, f) in fdata {
+        fdlist.push(f);
+    }
+    fdlist
+}
+
 impl App {
     pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
-        let fdata = filedata::load_files(&conf);
-        let mut fdlist: Vec<FileData> = Vec::new();
-        for (_fname, f) in fdata {
-            fdlist.push(f);
-        }
+        let fdlist: Vec<FileData> = load_file_items(&conf);
         Self {
             conf: conf,
             should_exit: false,
@@ -63,6 +68,7 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
+            self.file_list.items = load_file_items(&self.conf);
         }
         Ok(())
     }
@@ -153,15 +159,16 @@ impl App {
     /// Changes the status of the selected list item
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
-            match lnk.status {
+            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
+            let status = &self.file_list.items[i].status;
+            match status {
                 utils::LinkStatus::ValidLink => {
                     let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
                     utils::remove_link(lname);
                 }
-                utils::LinkStatus::ENoFile => {
+                utils::LinkStatus::ValidNoLink => {
                     let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
@@ -255,31 +262,39 @@ impl App {
         let palette = self.theme.palette();
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
-            let mut txt = String::from("");
-            if lnk.target.is_some() {
-                txt = lnk.origin + " -> " + &lnk.target.unwrap();
-            }
-            match lnk.status {
+            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
+            let status = &self.file_list.items[i].status;
+            let mut txt = self.file_list.items[i].lnkparent.clone();
+            txt.push_str("/");
+            txt.push_str(&self.file_list.items[i].filename);
+            txt.push_str(" -> ");
+            txt.push_str(&self.file_list.items[i].link);
+            // }
+            match status {
                 ValidLink => Line::from(vec![Span::styled(
                     txt,
                     Style::default().bg(palette.success).fg(palette.bg),
                 )]),
-                ENotLink | Error => Line::from(vec![Span::styled(
-                    "File exists but is not a link",
-                    Style::default().fg(palette.error),
-                )]),
-                EInvalidLink => {
-                    Line::from(vec![Span::styled(txt, Style::default().fg(palette.error))])
-                }
-                ENoFile => Line::from(vec![
-                    Span::styled("No file exists in ", Style::default()),
-                    Span::styled(self.conf.dlinks.to_string(), Style::default()),
-                ]),
                 ValidNoLink => Line::from(vec![
                     Span::styled("No link exists in ", Style::default()),
                     Span::styled(self.conf.dlinks.to_string(), Style::default()),
                 ]),
+                ENotLink => Line::from(vec![Span::styled(
+                    "File exists but is not a link",
+                    Style::default().fg(palette.error),
+                )]),
+                EInvalidLink => Line::from(vec![Span::styled(
+                    "File exists and is a link, but not to target",
+                    Style::default().fg(palette.error),
+                )]),
+                ENoFile => Line::from(vec![
+                    Span::styled("No file exists in ", Style::default()),
+                    Span::styled(self.conf.dlinks.to_string(), Style::default()),
+                ]),
+                Error => Line::from(vec![Span::styled(
+                    "Some error occurred",
+                    Style::default().fg(palette.error),
+                )]),
             }
         } else {
             Line::from(Span::styled("Nothing selected...", Style::default()))
@@ -328,12 +343,13 @@ impl App {
 // }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {
+fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
     if value.is_dir {
         return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
     }
-    let lnk = utils::get_link(&value.path_buf, &dest);
-    let line = match lnk.status {
+    // let lnk = utils::get_link(&value.path_buf, &dest);
+    let status = &value.status;
+    let line = match status {
         EInvalidLink | Error | ENotLink => Line::styled(
             format!("   ✗ {}", value.path_buf.to_str().unwrap()),
             Style::default().fg(palette.error),

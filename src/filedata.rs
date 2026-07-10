@@ -14,10 +14,9 @@ use crate::{
 pub struct FileData {
     pub filename: String,
     pub parent: String,
-    pub vparent: String,
+    pub lnkparent: String,
     pub path_buf: PathBuf,
     pub is_dir: bool,
-    pub is_link: bool,
     pub in_scripts: bool,
     pub in_links: bool,
     pub link: String,
@@ -66,10 +65,9 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
             let fd = FileData {
                 filename: fname.clone(),
                 parent: fpath.clone(),
-                vparent: fpath.clone(),
+                lnkparent: "".to_string(),
                 path_buf: p.clone(),
                 is_dir: false,
-                is_link: false,
                 in_links: false,
                 in_scripts: true,
                 link: "".to_string(),
@@ -91,6 +89,8 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                         Ok(r) => {
                             script.in_links = true;
                             script.link = r.display().to_string();
+                            script.lnkparent =
+                                filepath.path().parent().unwrap().display().to_string();
                             if r.display().to_string() == script.path_buf.display().to_string() {
                                 script.status = LinkStatus::ValidLink;
                             } else {
@@ -112,10 +112,9 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                 let mut fdlink = FileData {
                     filename: fname.clone(),
                     parent: filepath.path().display().to_string(),
-                    vparent: filepath.path().display().to_string(),
+                    lnkparent: filepath.path().display().to_string(),
                     path_buf: filepath.path(),
                     is_dir: false,
-                    is_link: false,
                     in_links: true,
                     in_scripts: false,
                     link: "".to_string(),
@@ -125,6 +124,7 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                     Ok(r) => {
                         fdlink.in_links = true;
                         fdlink.link = r.display().to_string();
+                        fdlink.lnkparent = filepath.path().parent().unwrap().display().to_string();
                         fdlink.status = LinkStatus::EInvalidLink;
                     }
                     Err(_e) => {
