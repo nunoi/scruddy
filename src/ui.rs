@@ -14,8 +14,8 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData};
-use crate::utils;
 use crate::utils::LinkStatus::*;
+use crate::utils::{self, LinkStatus};
 
 pub struct App {
     conf: Conf,
@@ -195,7 +195,7 @@ impl Widget for &mut App {
         ]);
         let [header_area, content_area, footer_area] = area.layout(&main_layout);
 
-        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]);
+        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(5)]);
         let [list_area, item_area] = content_area.layout(&content_layout);
 
         App::render_header(header_area, buf);
@@ -263,55 +263,21 @@ impl App {
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
             // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
-            let status = &self.file_list.items[i].status;
-            let mut txt = self.file_list.items[i].lnkparent.clone();
-            txt.push_str("/");
-            txt.push_str(&self.file_list.items[i].filename);
-            txt.push_str(" -> ");
-            txt.push_str(&self.file_list.items[i].link);
-            // }
-            match status {
-                ValidLink => Line::from(vec![Span::styled(
-                    txt,
-                    Style::default().bg(palette.success).fg(palette.bg),
-                )]),
-                ValidNoLink => Line::from(vec![
-                    Span::styled("No link exists in ", Style::default()),
-                    Span::styled(self.conf.dlinks.to_string(), Style::default()),
-                ]),
-                ENotLink => Line::from(vec![Span::styled(
-                    "File exists but is not a link",
-                    Style::default().fg(palette.error),
-                )]),
-                EInvalidLink => Line::from(vec![Span::styled(
-                    "File exists and is a link, but not to target",
-                    Style::default().fg(palette.error),
-                )]),
-                ENoFile => Line::from(vec![
-                    Span::styled("No file exists in ", Style::default()),
-                    Span::styled(self.conf.dlinks.to_string(), Style::default()),
-                ]),
-                Error => Line::from(vec![Span::styled(
-                    "Some error occurred",
-                    Style::default().fg(palette.error),
-                )]),
-            }
+            self.get_info(&self.file_list.items[i])
         } else {
-            Line::from(Span::styled("Nothing selected...", Style::default()))
+            vec![Line::from(Span::styled(
+                "Nothing selected...",
+                Style::default(),
+            ))]
         };
 
-        let tname = match self.show_theme {
-            false => Line::from(""),
-            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
-        };
         let text = match self.show_error {
-            false => Text::from(vec![info, tname]),
-            true => Text::from(vec![
+            false => info,
+            true => vec![
                 Line::from("ERROR: cannot link or unlink existing files/links")
                     .fg(palette.bg)
                     .bg(palette.error),
-                tname,
-            ]),
+            ],
         };
 
         // We show the list item's info under the list in this paragraph
@@ -332,6 +298,51 @@ impl App {
         self.show_error = false;
         self.show_theme = false;
     }
+
+    fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
+        let palette = self.theme.palette();
+        let mut txt = item.lnkparent.clone();
+        txt.push_str("/");
+        txt.push_str(&item.filename);
+        txt.push_str(" -> ");
+        txt.push_str(&item.link);
+        let ldirtxt = Line::from(
+            "Links directory:   ".to_string() + &item.lnkparent.clone() + "/" + &item.filename,
+        );
+        let sdirtxt = Line::from("Scripts directory: ".to_string() + &item.link);
+        let theme_name = match self.show_theme {
+            false => Line::from(""),
+            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        };
+        let st = match item.status {
+            ValidLink => vec![Span::styled(
+                txt,
+                Style::default().bg(palette.success).fg(palette.bg),
+            )],
+            ValidNoLink => vec![
+                Span::styled("No link exists in ", Style::default()),
+                Span::styled(self.conf.dlinks.to_string(), Style::default()),
+            ],
+            ENotLink => vec![Span::styled(
+                "File exists but is not a link",
+                Style::default().fg(palette.error),
+            )],
+            EInvalidLink => vec![Span::styled(
+                "File exists and is a link, but not to target",
+                Style::default().fg(palette.error),
+            )],
+            ENoFile => vec![
+                Span::styled("No file exists in ", Style::default()),
+                Span::styled(self.conf.dlinks.to_string(), Style::default()),
+            ],
+            Error => vec![Span::styled(
+                "Some error occurred",
+                Style::default().fg(palette.error),
+            )],
+        };
+        let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
+        l
+    }
 }
 
 // const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
@@ -344,9 +355,9 @@ impl App {
 
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
-    if value.is_dir {
-        return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
-    }
+    // if value.is_dir {
+    //     return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
+    // }
     // let lnk = utils::get_link(&value.path_buf, &dest);
     let status = &value.status;
     let line = match status {

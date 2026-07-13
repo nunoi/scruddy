@@ -99,6 +99,8 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                         }
                         Err(_e) => {
                             if filepath.path().is_file() {
+                                script.lnkparent =
+                                    filepath.path().parent().unwrap().display().to_string();
                                 script.status = LinkStatus::ENotLink;
                             } else if !filepath.path().exists() {
                                 script.status = LinkStatus::ValidNoLink;
@@ -164,33 +166,33 @@ pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
             // let lnk = utils::get_link(&file.path_buf, &dest);
             // println!("{:?}", lnk);
             match file.status {
-                utils::LinkStatus::ValidLink => {
+                ValidLink => {
                     status_str = "✓ ".to_string();
                     origin_str = file.filename;
                     target_str = file.link;
                 }
-                utils::LinkStatus::EInvalidLink => {
+                EInvalidLink => {
                     origin_str = file.filename.clone();
                     status_str = "✗ ".to_string();
                     target_str = format!("{} [EXISTING LINK] ", file.link);
                 }
-                utils::LinkStatus::ENotLink => {
+                ENotLink => {
                     status_str = "✗ ".to_string();
                     origin_str = file.filename;
                     symbol_str = "  ".to_string();
                     target_str = "[EXISTING FILE]".to_string();
                 }
-                utils::LinkStatus::ValidNoLink => {
+                ValidNoLink => {
                     status_str = "[NO LINK]".to_string();
                     origin_str = "".to_string();
                     target_str = file.path_buf.display().to_string();
                 }
-                utils::LinkStatus::ENoFile => {
+                ENoFile => {
                     status_str = "✗ ".to_string();
                     origin_str = "[NO FILE]".to_string();
                     target_str = file.path_buf.display().to_string();
                 }
-                utils::LinkStatus::Error => {
+                Error => {
                     status_str = "✗ ".to_string();
                     origin_str = "[ERROR]".to_string();
                     target_str = file.path_buf.display().to_string();
