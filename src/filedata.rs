@@ -4,11 +4,8 @@ use std::{cmp::Ordering, collections::BTreeMap, path::PathBuf};
 use is_executable::IsExecutable;
 use walkdir::WalkDir;
 
+use crate::conf::Conf;
 use crate::utils::LinkStatus::{self, *};
-use crate::{
-    conf::Conf,
-    utils::{self},
-};
 
 #[derive(Debug, Clone)]
 pub struct FileData {
@@ -101,7 +98,7 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                             if filepath.path().is_file() {
                                 script.lnkparent =
                                     filepath.path().parent().unwrap().display().to_string();
-                                script.status = LinkStatus::ENotLink;
+                                script.status = LinkStatus::EInvalidFile;
                             } else if !filepath.path().exists() {
                                 script.status = LinkStatus::ValidNoLink;
                             } else {
@@ -120,20 +117,20 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                     in_links: true,
                     in_scripts: false,
                     link: "".to_string(),
-                    status: ENotLink,
+                    status: ENoFile,
                 };
                 match fs::read_link(filepath.path()) {
                     Ok(r) => {
                         fdlink.in_links = true;
                         fdlink.link = r.display().to_string();
                         fdlink.lnkparent = filepath.path().parent().unwrap().display().to_string();
-                        fdlink.status = LinkStatus::EInvalidLink;
+                        fdlink.status = LinkStatus::ENoFile;
                     }
                     Err(_e) => {
                         if filepath.path().is_file() {
-                            fdlink.status = LinkStatus::ENotLink;
+                            fdlink.status = LinkStatus::ENoFile;
                         } else if !filepath.path().exists() {
-                            fdlink.status = LinkStatus::ValidNoLink;
+                            fdlink.status = LinkStatus::ENoFile;
                         } else {
                             fdlink.status = LinkStatus::Error;
                         }
@@ -176,7 +173,7 @@ pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
                     status_str = "✗ ".to_string();
                     target_str = format!("{} [EXISTING LINK] ", file.link);
                 }
-                ENotLink => {
+                EInvalidFile => {
                     status_str = "✗ ".to_string();
                     origin_str = file.filename;
                     symbol_str = "  ".to_string();
@@ -189,8 +186,9 @@ pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
                 }
                 ENoFile => {
                     status_str = "✗ ".to_string();
-                    origin_str = "[NO FILE]".to_string();
-                    target_str = file.path_buf.display().to_string();
+                    origin_str = file.filename;
+                    symbol_str = "  ".to_string();
+                    target_str = "[NO FILE]".to_string();
                 }
                 Error => {
                     status_str = "✗ ".to_string();

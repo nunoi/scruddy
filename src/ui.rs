@@ -4,7 +4,7 @@ use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style, Stylize};
-use ratatui::text::{Line, Span, Text};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
     StatefulWidget, Widget, Wrap,
@@ -14,8 +14,9 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData};
+use crate::message;
 use crate::utils::LinkStatus::*;
-use crate::utils::{self, LinkStatus};
+use crate::utils::{self};
 
 pub struct App {
     conf: Conf,
@@ -320,23 +321,31 @@ impl App {
                 Style::default().bg(palette.success).fg(palette.bg),
             )],
             ValidNoLink => vec![
-                Span::styled("No link exists in ", Style::default()),
+                Span::styled(
+                    message::get_status_message(item.status.clone()),
+                    Style::default(),
+                ),
+                " ".into(),
                 Span::styled(self.conf.dlinks.to_string(), Style::default()),
             ],
-            ENotLink => vec![Span::styled(
-                "File exists but is not a link",
+            EInvalidFile => vec![Span::styled(
+                message::get_status_message(item.status.clone()),
                 Style::default().fg(palette.error),
             )],
             EInvalidLink => vec![Span::styled(
-                "File exists and is a link, but not to target",
+                message::get_status_message(item.status.clone()),
                 Style::default().fg(palette.error),
             )],
             ENoFile => vec![
-                Span::styled("No file exists in ", Style::default()),
+                Span::styled(
+                    message::get_status_message(item.status.clone()),
+                    Style::default(),
+                ),
+                " ".into(),
                 Span::styled(self.conf.dlinks.to_string(), Style::default()),
             ],
             Error => vec![Span::styled(
-                "Some error occurred",
+                message::get_status_message(item.status.clone()),
                 Style::default().fg(palette.error),
             )],
         };
@@ -361,7 +370,7 @@ fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> 
     // let lnk = utils::get_link(&value.path_buf, &dest);
     let status = &value.status;
     let line = match status {
-        EInvalidLink | Error | ENotLink => Line::styled(
+        EInvalidLink | Error | EInvalidFile => Line::styled(
             format!("   ✗ {}", value.path_buf.to_str().unwrap()),
             Style::default().fg(palette.error),
         ),
