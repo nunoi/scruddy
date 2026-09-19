@@ -2,6 +2,7 @@ use std::fs;
 use std::{cmp::Ordering, collections::BTreeMap, path::PathBuf};
 
 use is_executable::IsExecutable;
+use log::debug;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
@@ -75,19 +76,22 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
     }
     let paths = std::fs::read_dir(&conf.dlinks).unwrap();
     for p in paths {
+        // debug!("p: {:?}", p);
         if let Ok(filepath) = p {
-            // println!("filepath: {:?}", filepath.file_name());
+            // debug!("filepath: {:?}", filepath.file_name());
             let fname: String = filepath.file_name().display().to_string();
             if let Some(script) = fdata.get_mut(&fname) {
                 if script.filename == fname {
-                    // println!("Found file with same name in {}: {}", dest, f);
-                    // println!("pp.path: {:?}", pp.path());
+                    // debug!(
+                    //     "Found file with same name in {}: {}",
+                    //     script.filename, fname
+                    // );
+                    // debug!("filepath.path: {:?}", filepath.path());
+                    script.in_links = true;
+                    script.lnkparent = filepath.path().parent().unwrap().display().to_string();
                     match fs::read_link(filepath.path()) {
                         Ok(r) => {
-                            script.in_links = true;
                             script.link = r.display().to_string();
-                            script.lnkparent =
-                                filepath.path().parent().unwrap().display().to_string();
                             if r.display().to_string() == script.path_buf.display().to_string() {
                                 script.status = LinkStatus::ValidLink;
                             } else {
@@ -96,8 +100,6 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                         }
                         Err(_e) => {
                             if filepath.path().is_file() {
-                                script.lnkparent =
-                                    filepath.path().parent().unwrap().display().to_string();
                                 script.status = LinkStatus::EInvalidFile;
                             } else if !filepath.path().exists() {
                                 script.status = LinkStatus::ValidNoLink;
@@ -110,8 +112,8 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
             } else {
                 let mut fdlink = FileData {
                     filename: fname.clone(),
-                    parent: filepath.path().display().to_string(),
-                    lnkparent: filepath.path().display().to_string(),
+                    parent: "".to_string(),
+                    lnkparent: filepath.path().parent().unwrap().display().to_string(),
                     path_buf: filepath.path(),
                     is_dir: false,
                     in_links: true,
@@ -119,14 +121,16 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                     link: "".to_string(),
                     status: ENoFile,
                 };
+                // debug!("filepath: {:?}", filepath);
                 match fs::read_link(filepath.path()) {
                     Ok(r) => {
+                        // debug!("read link: {:?}", r);
                         fdlink.in_links = true;
                         fdlink.link = r.display().to_string();
-                        fdlink.lnkparent = filepath.path().parent().unwrap().display().to_string();
                         fdlink.status = LinkStatus::ENoFile;
                     }
                     Err(_e) => {
+                        // debug!("read link error: {:?}", _e);
                         if filepath.path().is_file() {
                             fdlink.status = LinkStatus::ENoFile;
                         } else if !filepath.path().exists() {

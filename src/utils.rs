@@ -1,7 +1,7 @@
 use std::os::unix::fs as unix_fs;
 use std::{fs, path::PathBuf};
 
-use log::error;
+use log::*;
 
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum LinkStatus {
@@ -37,7 +37,10 @@ impl LinkData {
 pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
     let t = target.to_str().unwrap();
     match unix_fs::symlink(t, &lname) {
-        std::result::Result::Ok(_a) => Some(lname),
+        std::result::Result::Ok(_a) => {
+            debug!("Created symbolic link: {} -> {}", lname, t);
+            Some(lname)
+        }
         Err(e) => {
             error!("{}", e.to_string());
             return None;
@@ -47,7 +50,7 @@ pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
 
 pub fn remove_link(lname: String) {
     match fs::remove_file(&lname) {
-        std::result::Result::Ok(_a) => (),
+        std::result::Result::Ok(_a) => debug!("Removed symbolic link: {}", lname),
         Err(e) => error!("{}", e.to_string()),
     }
 }

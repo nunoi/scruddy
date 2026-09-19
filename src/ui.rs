@@ -1,3 +1,4 @@
+use log::debug;
 use std::error::Error;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
@@ -307,14 +308,19 @@ impl App {
         txt.push_str(&item.filename);
         txt.push_str(" -> ");
         txt.push_str(&item.link);
-        let ldirtxt = Line::from(
-            "Links directory:   ".to_string() + &item.lnkparent.clone() + "/" + &item.filename,
-        );
-        let sdirtxt = Line::from("Scripts directory: ".to_string() + &item.link);
+        let mut sdirtxt = Line::from("Scripts directory: ".to_string());
+        if item.in_scripts {
+            sdirtxt.push_span(item.parent.clone() + "/" + &item.filename);
+        }
+        let mut ldirtxt = Line::from("Links directory:   ".to_string());
+        if item.in_links {
+            ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
+        }
         let theme_name = match self.show_theme {
             false => Line::from(""),
             true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
         };
+        // debug!("{:?}", item);
         let st = match item.status {
             ValidLink => vec![Span::styled(
                 txt,
@@ -333,8 +339,9 @@ impl App {
                 Style::default().fg(palette.error),
             )],
             EInvalidLink => vec![Span::styled(
-                message::get_status_message(item.status.clone()),
-                Style::default().fg(palette.error),
+                // message::get_status_message(item.status.clone()),
+                txt,
+                Style::default().bg(palette.error).fg(palette.bg),
             )],
             ENoFile => vec![
                 Span::styled(

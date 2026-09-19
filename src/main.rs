@@ -24,7 +24,7 @@ fn main() {
     let args = Arguments::parse();
 
     let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
-    let be_quiet = true;
+    let be_quiet = false;
 
     stderrlog::new()
         .module(module_path!())
