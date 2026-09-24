@@ -310,11 +310,12 @@ impl App {
         txt.push_str(&item.link);
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         if item.in_scripts {
-            sdirtxt.push_span(item.parent.clone() + "/" + &item.filename);
+            sdirtxt.push_span(item.path_buf.display().to_string());
         }
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
         if item.in_links {
             ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
+            // ldirtxt.push_span(item.path_buf.display().to_string());
         }
         let theme_name = match self.show_theme {
             false => Line::from(""),

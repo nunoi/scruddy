@@ -173,15 +173,15 @@ pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
                     target_str = file.link;
                 }
                 EInvalidLink => {
-                    origin_str = file.filename.clone();
                     status_str = "✗ ".to_string();
+                    origin_str = file.filename.clone();
                     target_str = format!("{} [EXISTING LINK] ", file.link);
                 }
                 EInvalidFile => {
                     status_str = "✗ ".to_string();
                     origin_str = file.filename;
-                    symbol_str = "  ".to_string();
                     target_str = "[EXISTING FILE]".to_string();
+                    symbol_str = "  ".to_string();
                 }
                 ValidNoLink => {
                     status_str = "[NO LINK]".to_string();
