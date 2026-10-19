@@ -10,7 +10,7 @@ config = "0.15.25"
 crossterm = "0.29.0"
 dirs-next = "2.0.0"
 is_executable = "1.0.6"
-log = "0.4.34"
+log = { version = "0.4.34", features = ["release_max_level_off"] }
 ratatui = "0.30.2"
 ratatui-themes = "0.3.0"
 serde = { version = "1.0.229", features = ["derive"] }

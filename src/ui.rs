@@ -321,7 +321,7 @@ impl App {
             false => Line::from(""),
             true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
         };
-        // debug!("{:?}", item);
+        debug!("{:?}", item);
         let st = match item.status {
             ValidLink => vec![Span::styled(
                 txt,

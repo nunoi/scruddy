@@ -76,17 +76,17 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
     }
     let paths = std::fs::read_dir(&conf.dlinks).unwrap();
     for p in paths {
-        // debug!("p: {:?}", p);
+        debug!("p: {:?}", p);
         if let Ok(filepath) = p {
-            // debug!("filepath: {:?}", filepath.file_name());
+            debug!("filepath: {:?}", filepath.file_name());
             let fname: String = filepath.file_name().display().to_string();
             if let Some(script) = fdata.get_mut(&fname) {
                 if script.filename == fname {
-                    // debug!(
-                    //     "Found file with same name in {}: {}",
-                    //     script.filename, fname
-                    // );
-                    // debug!("filepath.path: {:?}", filepath.path());
+                    debug!(
+                        "Found file with same name in {}: {}",
+                        script.filename, fname
+                    );
+                    debug!("filepath.path: {:?}", filepath.path());
                     script.in_links = true;
                     script.lnkparent = filepath.path().parent().unwrap().display().to_string();
                     match fs::read_link(filepath.path()) {
@@ -121,16 +121,16 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
                     link: "".to_string(),
                     status: ENoFile,
                 };
-                // debug!("filepath: {:?}", filepath);
+                debug!("filepath: {:?}", filepath);
                 match fs::read_link(filepath.path()) {
                     Ok(r) => {
-                        // debug!("read link: {:?}", r);
+                        debug!("read link: {:?}", r);
                         fdlink.in_links = true;
                         fdlink.link = r.display().to_string();
                         fdlink.status = LinkStatus::ENoFile;
                     }
                     Err(_e) => {
-                        // debug!("read link error: {:?}", _e);
+                        debug!("read link error: {:?}", _e);
                         if filepath.path().is_file() {
                             fdlink.status = LinkStatus::ENoFile;
                         } else if !filepath.path().exists() {
