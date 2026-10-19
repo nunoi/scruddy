@@ -1,10 +1,11 @@
+use log::debug;
 use std::error::Error;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style, Stylize};
-use ratatui::text::{Line, Span, Text};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
     StatefulWidget, Widget, Wrap,
@@ -14,8 +15,9 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData};
-use crate::utils;
+use crate::message;
 use crate::utils::LinkStatus::*;
+use crate::utils::{self};
 
 pub struct App {
     conf: Conf,
@@ -31,14 +33,19 @@ struct FileList {
     state: ListState,
 }
 
+fn load_file_items(conf: &Conf) -> Vec<FileData> {
+    let fdata = filedata::load_files(conf);
+    let mut fdlist: Vec<FileData> = Vec::new();
+    for (_fname, f) in fdata {
+        fdlist.push(f);
+    }
+    fdlist
+}
+
 impl App {
     pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
-        let fdata = filedata::load_files(&conf);
-        let mut fdlist: Vec<FileData> = Vec::new();
-        for f in fdata {
-            fdlist.push(f);
-        }
+        let fdlist: Vec<FileData> = load_file_items(&conf);
         Self {
             conf: conf,
             should_exit: false,
@@ -47,7 +54,7 @@ impl App {
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             file_list: FileList {
                 items: fdlist,
-                state: ListState::default().with_selected(Some(1)),
+                state: ListState::default().with_selected(Some(0)),
             },
         }
     }
@@ -63,6 +70,7 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
+            self.file_list.items = load_file_items(&self.conf);
         }
         Ok(())
     }
@@ -153,16 +161,17 @@ impl App {
     /// Changes the status of the selected list item
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
-            match lnk.status {
+            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
+            let status = &self.file_list.items[i].status;
+            match status {
                 utils::LinkStatus::ValidLink => {
-                    let mut lname = self.conf.dest.clone();
+                    let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
                     utils::remove_link(lname);
                 }
-                utils::LinkStatus::NoExist => {
-                    let mut lname = self.conf.dest.clone();
+                utils::LinkStatus::ValidNoLink => {
+                    let mut lname = self.conf.dlinks.clone();
                     lname.push_str("/");
                     lname.push_str(&self.file_list.items[i].filename);
                     if let Some(_lname) =
@@ -188,7 +197,7 @@ impl Widget for &mut App {
         ]);
         let [header_area, content_area, footer_area] = area.layout(&main_layout);
 
-        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(4)]);
+        let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(5)]);
         let [list_area, item_area] = content_area.layout(&content_layout);
 
         App::render_header(header_area, buf);
@@ -231,7 +240,7 @@ impl App {
             .enumerate()
             .map(|(_i, file_item)| {
                 // let color = alternate_colors(palette, i);
-                from(palette, file_item, self.conf.dest.clone()) // .bg(color)
+                from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
             })
             .collect();
 
@@ -255,46 +264,22 @@ impl App {
         let palette = self.theme.palette();
         // We get the info depending on the item's state.
         let info = if let Some(i) = self.file_list.state.selected() {
-            let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dest);
-            let mut txt = String::from("");
-            if lnk.target.is_some() {
-                txt = lnk.origin + " -> " + &lnk.target.unwrap();
-            }
-            match lnk.status {
-                utils::LinkStatus::ValidLink => Line::from(vec![Span::styled(
-                    txt,
-                    Style::default().bg(palette.success).fg(palette.bg),
-                )]),
-                utils::LinkStatus::NoLink | utils::LinkStatus::Error => {
-                    Line::from(vec![Span::styled(
-                        "File exists but is not a link",
-                        Style::default().fg(palette.error),
-                    )])
-                }
-                utils::LinkStatus::InvalidLink => {
-                    Line::from(vec![Span::styled(txt, Style::default().fg(palette.error))])
-                }
-                utils::LinkStatus::NoExist => Line::from(vec![
-                    Span::styled("No file nor link exists in ", Style::default()),
-                    Span::styled(self.conf.dest.to_string(), Style::default()),
-                ]),
-            }
+            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
+            self.get_info(&self.file_list.items[i])
         } else {
-            Line::from(Span::styled("Nothing selected...", Style::default()))
+            vec![Line::from(Span::styled(
+                "Nothing selected...",
+                Style::default(),
+            ))]
         };
 
-        let tname = match self.show_theme {
-            false => Line::from(""),
-            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
-        };
         let text = match self.show_error {
-            false => Text::from(vec![info, tname]),
-            true => Text::from(vec![
+            false => info,
+            true => vec![
                 Line::from("ERROR: cannot link or unlink existing files/links")
                     .fg(palette.bg)
                     .bg(palette.error),
-                tname,
-            ]),
+            ],
         };
 
         // We show the list item's info under the list in this paragraph
@@ -315,6 +300,66 @@ impl App {
         self.show_error = false;
         self.show_theme = false;
     }
+
+    fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
+        let palette = self.theme.palette();
+        let mut txt = item.lnkparent.clone();
+        txt.push_str("/");
+        txt.push_str(&item.filename);
+        txt.push_str(" -> ");
+        txt.push_str(&item.link);
+        let mut sdirtxt = Line::from("Scripts directory: ".to_string());
+        if item.in_scripts {
+            sdirtxt.push_span(item.path_buf.display().to_string());
+        }
+        let mut ldirtxt = Line::from("Links directory:   ".to_string());
+        if item.in_links {
+            ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
+            // ldirtxt.push_span(item.path_buf.display().to_string());
+        }
+        let theme_name = match self.show_theme {
+            false => Line::from(""),
+            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        };
+        debug!("{:?}", item);
+        let st = match item.status {
+            ValidLink => vec![Span::styled(
+                txt,
+                Style::default().bg(palette.success).fg(palette.bg),
+            )],
+            ValidNoLink => vec![
+                Span::styled(
+                    message::get_status_message(item.status.clone()),
+                    Style::default(),
+                ),
+                " ".into(),
+                Span::styled(self.conf.dlinks.to_string(), Style::default()),
+            ],
+            EInvalidFile => vec![Span::styled(
+                message::get_status_message(item.status.clone()),
+                Style::default().fg(palette.error),
+            )],
+            EInvalidLink => vec![Span::styled(
+                // message::get_status_message(item.status.clone()),
+                txt,
+                Style::default().bg(palette.error).fg(palette.bg),
+            )],
+            ENoFile => vec![
+                Span::styled(
+                    message::get_status_message(item.status.clone()),
+                    Style::default(),
+                ),
+                " ".into(),
+                Span::styled(self.conf.dlinks.to_string(), Style::default()),
+            ],
+            Error => vec![Span::styled(
+                message::get_status_message(item.status.clone()),
+                Style::default().fg(palette.error),
+            )],
+        };
+        let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
+        l
+    }
 }
 
 // const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
@@ -326,13 +371,14 @@ impl App {
 // }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {
-    if value.is_dir {
-        return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
-    }
-    let lnk = utils::get_link(&value.path_buf, &dest);
-    let line = match lnk.status {
-        InvalidLink | Error | NoLink => Line::styled(
+fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
+    // if value.is_dir {
+    //     return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
+    // }
+    // let lnk = utils::get_link(&value.path_buf, &dest);
+    let status = &value.status;
+    let line = match status {
+        EInvalidLink | Error | EInvalidFile => Line::styled(
             format!("   ✗ {}", value.path_buf.to_str().unwrap()),
             Style::default().fg(palette.error),
         ),
@@ -340,7 +386,7 @@ fn from(palette: ThemePalette, value: &FileData, dest: String) -> ListItem<'_> {
             format!("   ✓ {}", value.path_buf.to_str().unwrap()),
             Style::default().fg(palette.accent),
         ),
-        NoExist => Line::styled(
+        ENoFile | ValidNoLink => Line::styled(
             format!("   ☐ {}", value.path_buf.to_str().unwrap()),
             Style::default().fg(palette.fg),
         ),

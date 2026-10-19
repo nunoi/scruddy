@@ -1,18 +1,19 @@
 use std::os::unix::fs as unix_fs;
 use std::{fs, path::PathBuf};
 
-use log::error;
+use log::*;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum LinkStatus {
-    Error,       // Some error
-    NoExist,     // File does not exist
-    NoLink,      // File exists but is not a link
-    InvalidLink, // Link exists but not to target
-    ValidLink,   // Link to target
+    Error,        // Some error
+    ENoFile,      // File does not exist
+    EInvalidFile, // File exists but is not a link
+    EInvalidLink, // Link exists but not to target
+    ValidLink,    // Link to target
+    ValidNoLink,  // No link exists to script but can be created
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct LinkData {
     pub status: LinkStatus,
     pub origin: String,
@@ -24,7 +25,7 @@ pub struct LinkData {
 impl LinkData {
     pub fn default() -> Self {
         Self {
-            status: LinkStatus::NoExist,
+            status: LinkStatus::ENoFile,
             origin: "".to_string(),
             origin_filename: "".to_string(),
             target: None,
@@ -33,49 +34,13 @@ impl LinkData {
     }
 }
 
-pub fn get_link(orig: &PathBuf, dest: &str) -> LinkData {
-    let mut ld = LinkData::default();
-    let paths = std::fs::read_dir(dest).unwrap();
-    for p in paths {
-        if let Ok(filepath) = p {
-            let f: String = filepath.file_name().to_str().unwrap().into();
-            if orig.file_name().unwrap().display().to_string() == f {
-                // println!("Found file with same name in {}: {}", dest, f);
-                // println!("pp.path: {:?}", pp.path());
-                match fs::read_link(filepath.path()) {
-                    Ok(r) => {
-                        ld.target = Some(r.to_str().unwrap().to_string());
-                        ld.target_filename =
-                            Some(r.file_name().unwrap().to_str().unwrap().to_string());
-                        ld.origin = filepath.path().display().to_string();
-                        ld.origin_filename = filepath.file_name().display().to_string();
-                        if r.file_name().unwrap().to_str() == orig.file_name().unwrap().to_str() {
-                            ld.status = LinkStatus::ValidLink;
-                        } else {
-                            ld.status = LinkStatus::InvalidLink;
-                        }
-                    }
-                    Err(_e) => {
-                        if filepath.path().is_file() {
-                            ld.origin = filepath.path().display().to_string();
-                            ld.origin_filename = filepath.file_name().display().to_string();
-                            ld.status = LinkStatus::NoLink;
-                        } else {
-                            ld.status = LinkStatus::Error;
-                        }
-                    }
-                };
-            }
-        }
-    }
-    // println!("symlink: {:?}", ld);
-    ld
-}
-
 pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
     let t = target.to_str().unwrap();
     match unix_fs::symlink(t, &lname) {
-        std::result::Result::Ok(_a) => Some(lname),
+        std::result::Result::Ok(_a) => {
+            debug!("Created symbolic link: {} -> {}", lname, t);
+            Some(lname)
+        }
         Err(e) => {
             error!("{}", e.to_string());
             return None;
@@ -85,7 +50,7 @@ pub fn make_link(target: PathBuf, lname: String) -> Option<String> {
 
 pub fn remove_link(lname: String) {
     match fs::remove_file(&lname) {
-        std::result::Result::Ok(_a) => (),
+        std::result::Result::Ok(_a) => debug!("Removed symbolic link: {}", lname),
         Err(e) => error!("{}", e.to_string()),
     }
 }

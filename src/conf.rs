@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Conf {
-    pub source: String,
-    pub dest: String,
+    // directory where scripts are located
+    pub dscripts: String,
+    // directory where links are located
+    pub dlinks: String,
     pub theme: String,
     pub min_depth: usize,
     pub max_depth: usize,
@@ -23,14 +25,14 @@ impl AppConf {
     pub fn new() -> AppConf {
         Self {
             conf: Conf {
-                source: String::from("/home/user/scripts_dir"),
-                dest: String::from("/home/user/bin"),
+                dscripts: String::from("/home/user/scripts_dir"),
+                dlinks: String::from("/home/user/bin"),
                 theme: String::from("CatppuccinMocha"),
                 min_depth: 1,
                 max_depth: 2,
                 ignore: [].to_vec(),
             },
-            config_file: AppConf::get_default_config_file(),
+            config_file: AppConf::get_config_filename(),
             is_initialized: true,
         }
     }
@@ -42,7 +44,7 @@ impl AppConf {
         if let Some(s) = cfg_str {
             config_str = s.to_string();
         } else {
-            println!("Loading config file: {:?}", self.config_file);
+            // println!("Loading config file: {:?}", self.config_file);
             config_str = match fs::read_to_string(&self.config_file) {
                 Ok(s) => s,
                 Err(_e) => {
@@ -81,7 +83,7 @@ impl AppConf {
         };
     }
 
-    fn get_default_config_file() -> PathBuf {
+    pub fn get_config_filename() -> PathBuf {
         let mut f = AppConf::get_app_config_path();
         f.push("settings.toml");
         f
@@ -125,8 +127,8 @@ mod tests {
                 r#"
 title = "scruddy configuration file"
 theme = "CatppuccinMocha"
-source = "/home/user/src/bash-scripts/src"
-dest = "/home/user/bin"
+dscripts = "/home/user/src/bash-scripts/src"
+dlinks = "/home/user/bin"
 min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
@@ -141,8 +143,8 @@ ignore = [ "classdojo/",
 
         let conf: Conf = c.try_deserialize().unwrap();
         println!("{:?}", conf);
-        assert_eq!(conf.source, "/home/user/src/bash-scripts/src");
-        assert_eq!(conf.dest, "/home/user/bin");
+        assert_eq!(conf.dscripts, "/home/user/src/bash-scripts/src");
+        assert_eq!(conf.dlinks, "/home/user/bin");
         assert_eq!(conf.ignore[0], "classdojo/");
         assert_eq!(conf.theme, "CatppuccinMocha");
     }
@@ -155,9 +157,9 @@ ignore = [ "classdojo/",
                 r#"
 title = "scruddy configuration file"
 
-source = "~/src/bash-scripts/src"
+dscripts = "~/src/bash-scripts/src"
 
-dest = "~/bin"
+dlinks = "~/bin"
 
 igno = ["classdojo"]
 
