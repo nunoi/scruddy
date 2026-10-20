@@ -30,7 +30,7 @@ min_depth = "1"
 # maximum depth to read scripts dir
 max_depth = "2"
 # ignore list - use only directory names
-ignore = [ "classdojo/",
+ignore = [ "class/",
            "legacy/",
            "samba/"
 ]
