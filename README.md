@@ -12,11 +12,11 @@ a link to unlinked scripts.
 
 ## Configuration
 
-Configuration file: $XDG_CONFIG_HOME/.config/scruddy/settings.toml
+Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/settings.toml`
 
 ### Sample configuration file
 
-~~~
+~~~toml
 # title - not used by the program
 title = "scruddy configuration file"
 # theme - TODO: list themes available
