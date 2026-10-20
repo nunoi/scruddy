@@ -19,7 +19,7 @@ Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/settings.toml`
 ~~~toml
 # title - not used by the program
 title = "scruddy configuration file"
-# theme - see available themes [here](https://github.com/ricardodantas/ratatui-themes)
+# theme name
 theme = "CatppuccinMocha"
 # directory where links are located
 dlinks = "/home/user/bin/"
@@ -35,6 +35,8 @@ ignore = [ "class/",
            "samba/"
 ]
 ~~~
+
+Available themes can be found [here](https://github.com/ricardodantas/ratatui-themes)
 
 ## Important caveats
 
