@@ -19,7 +19,7 @@ Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/settings.toml`
 ~~~toml
 # title - not used by the program
 title = "scruddy configuration file"
-# theme - TODO: list themes available
+# theme - see available themes [here](https://github.com/ricardodantas/ratatui-themes)
 theme = "CatppuccinMocha"
 # directory where links are located
 dlinks = "/home/user/bin/"
@@ -41,12 +41,12 @@ ignore = [ "class/",
 * Directories are ignored
 * Non-executable files are ignored
 * Although intended for text scripts, it will work just as well with binaries
-* Subdirectories are processed (up until 'max_depth' option)
+* Subdirectories are processed (up until `max_depth` option)
 * The link created will have the same name as the script file which it will 
 link to
 * Errors will be triggered in the following situations
     + Wrong or not enough permissions
-    + A file (or link) with the same name already exists in link directory
+    + A file (or link) with the same name already exists in links directory
 * If an existing link with different name already links to a script it is
 ignored and the user can create another link to same script
 
