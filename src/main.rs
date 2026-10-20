@@ -10,7 +10,11 @@ pub mod ui;
 pub mod utils;
 
 #[derive(Parser, Default, Debug)]
-#[command(author = "egsoft", version, about = "A scruffy script buddy")]
+#[command(
+    author = "egsoft",
+    version,
+    about = "A friendly, scruffy script linking buddy"
+)]
 pub struct Arguments {
     #[arg(short, long)]
     /// Print basic summary without launching the text interface
@@ -26,6 +30,7 @@ fn main() {
     let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
     let be_quiet = false;
 
+    // Logs are only available in debug versions
     stderrlog::new()
         .module(module_path!())
         .quiet(be_quiet)

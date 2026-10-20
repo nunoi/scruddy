@@ -52,7 +52,9 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
         .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
+        .filter(|file| file.path().is_executable())
     {
+        debug!("Filename: {}", file.path().display());
         let p = PathBuf::from(file.path());
         if !p.is_executable() {
             continue;
