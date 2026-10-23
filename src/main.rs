@@ -1,4 +1,5 @@
 use clap::Parser;
+use log::LevelFilter;
 use std::{env, process::exit};
 
 use crate::conf::AppConf;
@@ -13,7 +14,7 @@ pub mod utils;
 #[command(
     author = "egsoft",
     version,
-    about = "A friendly, scruffy script linking buddy"
+    about = "A friendly scruffy script linking buddy"
 )]
 pub struct Arguments {
     #[arg(short, long)]
@@ -27,23 +28,20 @@ pub struct Arguments {
 fn main() {
     let args = Arguments::parse();
 
-    let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
-    let be_quiet = false;
-
-    // Logs are only available in debug versions
+    // Logs are only available in debug versions (configured in Cargo.toml)
     stderrlog::new()
         .module(module_path!())
-        .quiet(be_quiet)
-        .verbosity(verbose_level)
+        .quiet(false)
+        .verbosity(LevelFilter::Debug)
         .init()
         .unwrap();
 
     let mut configuration: AppConf = AppConf::new();
     configuration.load_conf(None);
     let conf = configuration.get_conf();
-    let fdata = filedata::load_files(&conf);
 
     if args.print {
+        let fdata = filedata::load_files(&conf);
         filedata::pretty_print(fdata);
         exit(0);
     }

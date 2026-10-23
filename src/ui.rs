@@ -26,6 +26,7 @@ pub struct App {
     show_theme: bool,
     file_list: FileList,
     theme: Theme,
+    palette: ThemePalette,
 }
 
 struct FileList {
@@ -52,6 +53,7 @@ impl App {
             show_error: false,
             show_theme: false,
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
+            palette: Theme::new(tname.parse::<ThemeName>().unwrap()).palette(),
             file_list: FileList {
                 items: fdlist,
                 state: ListState::default().with_selected(Some(0)),
@@ -61,16 +63,15 @@ impl App {
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
-            let palette = self.theme.palette();
             terminal.draw(|frame| {
-                let background = Block::default().style(Style::default().bg(palette.bg));
+                let background = Block::default().style(Style::default().bg(self.palette.bg));
                 frame.render_widget(background, frame.area());
                 frame.render_widget(&mut self, frame.area())
             })?;
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            self.file_list.items = load_file_items(&self.conf);
+            // self.file_list.items = load_file_items(&self.conf);
         }
         Ok(())
     }
@@ -210,7 +211,7 @@ impl Widget for &mut App {
 /// Rendering logic for the app
 impl App {
     fn render_header(area: Rect, buf: &mut Buffer) {
-        Paragraph::new("scruddy - a friendly scruffy script buddy")
+        Paragraph::new("scruddy - a friendly scruffy script linking buddy")
             .bold()
             .centered()
             .render(area, buf);
