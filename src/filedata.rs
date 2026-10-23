@@ -48,7 +48,6 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
     // let mut last_path = "".to_string();
     for file in WalkDir::new(&conf.dscripts)
         .sort_by_file_name()
-        .min_depth(conf.min_depth)
         .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
@@ -56,9 +55,6 @@ pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
     {
         debug!("Filename: {}", file.path().display());
         let p = PathBuf::from(file.path());
-        if !p.is_executable() {
-            continue;
-        }
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
             let fname = p.file_name().unwrap().to_str().unwrap().to_string();
             let fpath = p.parent().unwrap().to_str().unwrap().to_string();
