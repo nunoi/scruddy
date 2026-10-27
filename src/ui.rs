@@ -37,7 +37,7 @@ struct FileList {
 fn load_file_items(conf: &Conf) -> Vec<FileData> {
     let fdata = filedata::load_files(conf);
     let mut fdlist: Vec<FileData> = Vec::new();
-    for (_fname, f) in fdata {
+    for (f) in fdata {
         fdlist.push(f);
     }
     fdlist
@@ -122,9 +122,9 @@ impl App {
                 next + 1
             };
 
-            if !self.file_list.items[next].is_dir || next == current {
-                break;
-            }
+            // if !self.file_list.items[next].is_dir || next == current {
+            //     break;
+            // }
         }
         self.file_list.state.select(Some(next));
     }
@@ -144,9 +144,9 @@ impl App {
                 previous - 1
             };
 
-            if !self.file_list.items[previous].is_dir || previous == current {
-                break;
-            }
+            // if !self.file_list.items[previous].is_dir || previous == current {
+            //     break;
+            // }
         }
         self.file_list.state.select(Some(previous));
     }
@@ -163,28 +163,28 @@ impl App {
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
             // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
-            let status = &self.file_list.items[i].status;
-            match status {
-                utils::LinkStatus::ValidLink => {
-                    let mut lname = self.conf.dlinks.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    utils::remove_link(lname);
-                }
-                utils::LinkStatus::ValidNoLink => {
-                    let mut lname = self.conf.dlinks.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    if let Some(_lname) =
-                        utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
-                    {
-                        ()
-                    } else {
-                        // TODO: display error message
-                    }
-                }
-                _ => self.show_error = true,
-            }
+            // let status = &self.file_list.items[i].status;
+            // match status {
+            //     utils::LinkStatus::ValidLink => {
+            //         let mut lname = self.conf.dlinks.clone();
+            //         lname.push_str("/");
+            //         lname.push_str(&self.file_list.items[i].filename);
+            //         utils::remove_link(lname);
+            //     }
+            //     utils::LinkStatus::ValidNoLink => {
+            //         let mut lname = self.conf.dlinks.clone();
+            //         lname.push_str("/");
+            //         lname.push_str(&self.file_list.items[i].filename);
+            //         if let Some(_lname) =
+            //             utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
+            //         {
+            //             ()
+            //         } else {
+            //             // TODO: display error message
+            //         }
+            //     }
+            //     _ => self.show_error = true,
+            // }
         }
     }
 }
@@ -303,62 +303,65 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
-        let palette = self.theme.palette();
-        let mut txt = item.lnkparent.clone();
-        txt.push_str("/");
-        txt.push_str(&item.filename);
-        txt.push_str(" -> ");
-        txt.push_str(&item.link);
-        let mut sdirtxt = Line::from("Scripts directory: ".to_string());
-        if item.in_scripts {
-            sdirtxt.push_span(item.path_buf.display().to_string());
-        }
-        let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        if item.in_links {
-            ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
-            // ldirtxt.push_span(item.path_buf.display().to_string());
-        }
-        let theme_name = match self.show_theme {
-            false => Line::from(""),
-            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
-        };
-        debug!("{:?}", item);
-        let st = match item.status {
-            ValidLink => vec![Span::styled(
-                txt,
-                Style::default().bg(palette.success).fg(palette.bg),
-            )],
-            ValidNoLink => vec![
-                Span::styled(
-                    message::get_status_message(item.status.clone()),
-                    Style::default(),
-                ),
-                " ".into(),
-                Span::styled(self.conf.dlinks.to_string(), Style::default()),
-            ],
-            EInvalidFile => vec![Span::styled(
-                message::get_status_message(item.status.clone()),
-                Style::default().fg(palette.error),
-            )],
-            EInvalidLink => vec![Span::styled(
-                // message::get_status_message(item.status.clone()),
-                txt,
-                Style::default().bg(palette.error).fg(palette.bg),
-            )],
-            ENoFile => vec![
-                Span::styled(
-                    message::get_status_message(item.status.clone()),
-                    Style::default(),
-                ),
-                " ".into(),
-                Span::styled(self.conf.dlinks.to_string(), Style::default()),
-            ],
-            Error => vec![Span::styled(
-                message::get_status_message(item.status.clone()),
-                Style::default().fg(palette.error),
-            )],
-        };
-        let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
+        // let palette = self.theme.palette();
+        // let mut txt = item.lnkparent.clone();
+        // txt.push_str("/");
+        // txt.push_str(&item.filename);
+        // txt.push_str(" -> ");
+        // txt.push_str(&item.link);
+        // let mut sdirtxt = Line::from("Scripts directory: ".to_string());
+        // if item.in_scripts {
+        //     sdirtxt.push_span(item.path_buf.display().to_string());
+        // }
+        // let mut ldirtxt = Line::from("Links directory:   ".to_string());
+        // if item.in_links {
+        //     ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
+        //     // ldirtxt.push_span(item.path_buf.display().to_string());
+        // }
+        // let theme_name = match self.show_theme {
+        //     false => Line::from(""),
+        //     true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        // };
+        // debug!("{:?}", item);
+        // let st = match item.status {
+        //     ValidLink => vec![Span::styled(
+        //         txt,
+        //         Style::default().bg(palette.success).fg(palette.bg),
+        //     )],
+        //     ValidNoLink => vec![
+        //         Span::styled(
+        //             message::get_status_message(item.status.clone()),
+        //             Style::default(),
+        //         ),
+        //         " ".into(),
+        //         Span::styled(self.conf.dlinks.to_string(), Style::default()),
+        //     ],
+        //     EInvalidFile => vec![Span::styled(
+        //         message::get_status_message(item.status.clone()),
+        //         Style::default().fg(palette.error),
+        //     )],
+        //     EInvalidLink => vec![Span::styled(
+        //         // message::get_status_message(item.status.clone()),
+        //         txt,
+        //         Style::default().bg(palette.error).fg(palette.bg),
+        //     )],
+        //     ENoFile => vec![
+        //         Span::styled(
+        //             message::get_status_message(item.status.clone()),
+        //             Style::default(),
+        //         ),
+        //         " ".into(),
+        //         Span::styled(self.conf.dlinks.to_string(), Style::default()),
+        //     ],
+        //     Error => vec![Span::styled(
+        //         message::get_status_message(item.status.clone()),
+        //         Style::default().fg(palette.error),
+        //     )],
+        // };
+        // let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
+        // l
+        let ldirtxt = Line::from("Links directory:   ".to_string());
+        let l = vec![ldirtxt];
         l
     }
 }
@@ -377,20 +380,21 @@ fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> 
     //     return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
     // }
     // let lnk = utils::get_link(&value.path_buf, &dest);
-    let status = &value.status;
-    let line = match status {
-        EInvalidLink | Error | EInvalidFile => Line::styled(
-            format!("   ✗ {}", value.path_buf.to_str().unwrap()),
-            Style::default().fg(palette.error),
-        ),
-        ValidLink => Line::styled(
-            format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-            Style::default().fg(palette.accent),
-        ),
-        ENoFile | ValidNoLink => Line::styled(
-            format!("   ☐ {}", value.path_buf.to_str().unwrap()),
-            Style::default().fg(palette.fg),
-        ),
-    };
+    // let status = &value.status;
+    // let line = match status {
+    //     EInvalidLink | Error | EInvalidFile => Line::styled(
+    //         format!("   ✗ {}", value.path_buf.to_str().unwrap()),
+    //         Style::default().fg(palette.error),
+    //     ),
+    //     ValidLink => Line::styled(
+    //         format!("   ✓ {}", value.path_buf.to_str().unwrap()),
+    //         Style::default().fg(palette.accent),
+    //     ),
+    //     ENoFile | ValidNoLink => Line::styled(
+    //         format!("   ☐ {}", value.path_buf.to_str().unwrap()),
+    //         Style::default().fg(palette.fg),
+    //     ),
+    // };
+    let line = "".to_string();
     ListItem::new(line)
 }

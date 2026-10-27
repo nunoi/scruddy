@@ -6,143 +6,94 @@ use log::debug;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
+use crate::utils;
 use crate::utils::LinkStatus::{self, *};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub struct FileData {
     pub filename: String,
     pub parent: String,
-    pub lnkparent: String,
     pub path_buf: PathBuf,
-    pub is_dir: bool,
-    pub in_scripts: bool,
-    pub in_links: bool,
-    pub link: String,
-    pub status: LinkStatus,
+    pub islinked: bool,
 }
 
-impl Ord for FileData {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.parent
-            .cmp(&other.parent)
-            .then(self.filename.cmp(&other.filename))
-    }
-}
-
-impl PartialOrd for FileData {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl PartialEq for FileData {
-    fn eq(&self, other: &Self) -> bool {
-        self.filename == other.filename
-    }
-}
-
-impl Eq for FileData {}
-
-pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
-    let mut fdata = BTreeMap::new();
+pub fn load_files(conf: &Conf) -> Vec<FileData> {
+    let mut fdata = Vec::new();
     // let mut last_path = "".to_string();
-    for file in WalkDir::new(&conf.dscripts)
-        .sort_by_file_name()
+    let file_list: Vec<walkdir::DirEntry> = WalkDir::new(&conf.dscripts)
+        // .contents_first(true)
+        // .sort_by(|a, b| a.file_name().cmp(b.file_name()))
         .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
         .filter(|file| file.path().is_executable())
-    {
-        debug!("Filename: {}", file.path().display());
+        .collect();
+    for file in file_list {
         let p = PathBuf::from(file.path());
+        debug!("file: {}", p.display());
+        // debug!("Canonicalized: {:?}", p.canonicalize().unwrap());
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
-            let fname = p.file_name().unwrap().to_str().unwrap().to_string();
-            let fpath = p.parent().unwrap().to_str().unwrap().to_string();
+            let fname = p.file_name().unwrap().display().to_string();
+            // debug!("Filename: {}", fname);
+            let canonical = p.canonicalize().unwrap();
+            let fpath = canonical.parent().unwrap().display().to_string();
+            // let fpath = p.parent().unwrap().to_str().unwrap().to_string();
+            // debug!("fpath: {}", fpath);
             let fd = FileData {
                 filename: fname.clone(),
-                parent: fpath.clone(),
-                lnkparent: "".to_string(),
-                path_buf: p.clone(),
-                is_dir: false,
-                in_links: false,
-                in_scripts: true,
-                link: "".to_string(),
-                status: ValidNoLink,
+                parent: fpath,
+                path_buf: p.canonicalize().unwrap(),
+                islinked: check_link(p, conf),
             };
-            fdata.insert(fname.clone(), fd);
+            fdata.push(fd);
         }
     }
-    let paths = std::fs::read_dir(&conf.dlinks).unwrap();
-    for p in paths {
-        debug!("p: {:?}", p);
-        if let Ok(filepath) = p {
-            debug!("filepath: {:?}", filepath.file_name());
-            let fname: String = filepath.file_name().display().to_string();
-            if let Some(script) = fdata.get_mut(&fname) {
-                if script.filename == fname {
-                    debug!(
-                        "Found file with same name in {}: {}",
-                        script.filename, fname
-                    );
-                    debug!("filepath.path: {:?}", filepath.path());
-                    script.in_links = true;
-                    script.lnkparent = filepath.path().parent().unwrap().display().to_string();
-                    match fs::read_link(filepath.path()) {
-                        Ok(r) => {
-                            script.link = r.display().to_string();
-                            if r.display().to_string() == script.path_buf.display().to_string() {
-                                script.status = LinkStatus::ValidLink;
-                            } else {
-                                script.status = LinkStatus::EInvalidLink;
-                            }
-                        }
-                        Err(_e) => {
-                            if filepath.path().is_file() {
-                                script.status = LinkStatus::EInvalidFile;
-                            } else if !filepath.path().exists() {
-                                script.status = LinkStatus::ValidNoLink;
-                            } else {
-                                script.status = LinkStatus::Error;
-                            }
-                        }
-                    };
-                }
-            } else {
-                let mut fdlink = FileData {
-                    filename: fname.clone(),
-                    parent: "".to_string(),
-                    lnkparent: filepath.path().parent().unwrap().display().to_string(),
-                    path_buf: filepath.path(),
-                    is_dir: false,
-                    in_links: true,
-                    in_scripts: false,
-                    link: "".to_string(),
-                    status: ENoFile,
-                };
-                debug!("filepath: {:?}", filepath);
-                match fs::read_link(filepath.path()) {
-                    Ok(r) => {
-                        debug!("read link: {:?}", r);
-                        fdlink.in_links = true;
-                        fdlink.link = r.display().to_string();
-                        fdlink.status = LinkStatus::ENoFile;
-                    }
-                    Err(_e) => {
-                        debug!("read link error: {:?}", _e);
-                        if filepath.path().is_file() {
-                            fdlink.status = LinkStatus::ENoFile;
-                        } else if !filepath.path().exists() {
-                            fdlink.status = LinkStatus::ENoFile;
-                        } else {
-                            fdlink.status = LinkStatus::Error;
-                        }
-                    }
-                };
-                fdata.insert(format!("links_{}", fname), fdlink);
-            }
-        }
-    }
+    // let paths = std::fs::read_dir(&conf.dlinks).unwrap();
+    // for p in paths {
+    //     debug!("p: {:?}", p);
+    //     if let Ok(filepath) = p {
+    //         debug!("filepath: {:?}", filepath.file_name());
+    //         let fname: String = filepath.file_name().display().to_string();
+    //         if let Some(script) = fdata.get_mut(&fname) {
+    //             if script.filename == fname {
+    //                 debug!(
+    //                     "Found file with same name in {}: {}",
+    //                     script.filename, fname
+    //                 );
+    //                 debug!("filepath.path: {:?}", filepath.path());
+    //                 match fs::read_link(filepath.path()) {
+    //                     Ok(r) => {}
+    //                     Err(_e) => {}
+    //                 };
+    //             }
+    //         } else {
+    //             let mut fdlink = FileData {
+    //                 filename: fname.clone(),
+    //                 parent: "".to_string(),
+    //                 path_buf: filepath.path(),
+    //             };
+    //             debug!("filepath: {:?}", filepath);
+    //             match fs::read_link(filepath.path()) {
+    //                 Ok(r) => {
+    //                     debug!("read link: {:?}", r);
+    //                 }
+    //                 Err(_e) => {
+    //                     debug!("read link error: {:?}", _e);
+    //                 }
+    //             };
+    //             fdata.insert(format!("links_{}", fname), fdlink);
+    //         }
+    //     }
+    // }
 
+    fdata.sort_by(|a, b| {
+        let depth_a = a.path_buf.components().count();
+        let depth_b = b.path_buf.components().count();
+
+        // 1. Compare by depth
+        // 2. If depths are equal, fall back to comparing the entire path/name
+        depth_a.cmp(&depth_b).then_with(|| a.cmp(b))
+    });
     fdata
 }
 
@@ -155,49 +106,22 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
-    for (_fname, file) in fdata {
+
+pub fn check_link(filename: String, conf: Conf) -> bool {
+    let link_origin = conf::
+    return path.as_path().is_symlink();
+}
+
+pub fn pretty_print(fdata: Vec<FileData>) {
+    for (file) in fdata {
         let mut status_str = "".to_string();
-        let mut symbol_str = " -> ".to_string();
+        let symbol_str = " -> ".to_string();
         let mut origin_str = "".to_string();
         let mut target_str = "".to_string();
         if !file.path_buf.is_dir() {
-            // let lnk = utils::get_link(&file.path_buf, &dest);
-            // println!("{:?}", lnk);
-            match file.status {
-                ValidLink => {
-                    status_str = "✓ ".to_string();
-                    origin_str = file.filename;
-                    target_str = file.link;
-                }
-                EInvalidLink => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename.clone();
-                    target_str = format!("{} [EXISTING LINK] ", file.link);
-                }
-                EInvalidFile => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename;
-                    target_str = "[EXISTING FILE]".to_string();
-                    symbol_str = "  ".to_string();
-                }
-                ValidNoLink => {
-                    status_str = "[NO LINK]".to_string();
-                    origin_str = "".to_string();
-                    target_str = file.path_buf.display().to_string();
-                }
-                ENoFile => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename;
-                    symbol_str = "  ".to_string();
-                    target_str = "[NO FILE]".to_string();
-                }
-                Error => {
-                    status_str = "✗ ".to_string();
-                    origin_str = "[ERROR]".to_string();
-                    target_str = file.path_buf.display().to_string();
-                }
-            };
+            status_str = "✓ ".to_string();
+            origin_str = file.islinked.to_string();
+            target_str = file.parent + "/" + &file.filename;
         }
         let txt = status_str + &origin_str + &symbol_str + &target_str;
         println!("{}", txt);

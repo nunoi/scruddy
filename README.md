@@ -14,6 +14,8 @@ a link to unlinked scripts.
 
 Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/settings.toml`
 
+Available themes can be found [here](https://github.com/ricardodantas/ratatui-themes)
+
 ### Sample configuration file
 
 ~~~toml
@@ -35,8 +37,6 @@ ignore = [ "class/",
            "samba/"
 ]
 ~~~
-
-Available themes can be found [here](https://github.com/ricardodantas/ratatui-themes)
 
 ## Important caveats
 
