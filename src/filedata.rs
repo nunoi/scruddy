@@ -1,13 +1,12 @@
 use std::fs;
-use std::{cmp::Ordering, collections::BTreeMap, path::PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use is_executable::IsExecutable;
 use log::debug;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
-use crate::utils;
-use crate::utils::LinkStatus::{self, *};
 
 #[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub struct FileData {
@@ -30,61 +29,19 @@ pub fn load_files(conf: &Conf) -> Vec<FileData> {
         .collect();
     for file in file_list {
         let p = PathBuf::from(file.path());
-        debug!("file: {}", p.display());
-        // debug!("Canonicalized: {:?}", p.canonicalize().unwrap());
+        debug!("load_files >> file: {}", p.display());
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
             let fname = p.file_name().unwrap().display().to_string();
-            // debug!("Filename: {}", fname);
-            let canonical = p.canonicalize().unwrap();
-            let fpath = canonical.parent().unwrap().display().to_string();
-            // let fpath = p.parent().unwrap().to_str().unwrap().to_string();
-            // debug!("fpath: {}", fpath);
+            let fpath = p.parent().unwrap().display().to_string();
             let fd = FileData {
                 filename: fname.clone(),
                 parent: fpath,
-                path_buf: p.canonicalize().unwrap(),
-                islinked: check_link(p, conf),
+                path_buf: p,
+                islinked: check_link(&fname, conf),
             };
             fdata.push(fd);
         }
     }
-    // let paths = std::fs::read_dir(&conf.dlinks).unwrap();
-    // for p in paths {
-    //     debug!("p: {:?}", p);
-    //     if let Ok(filepath) = p {
-    //         debug!("filepath: {:?}", filepath.file_name());
-    //         let fname: String = filepath.file_name().display().to_string();
-    //         if let Some(script) = fdata.get_mut(&fname) {
-    //             if script.filename == fname {
-    //                 debug!(
-    //                     "Found file with same name in {}: {}",
-    //                     script.filename, fname
-    //                 );
-    //                 debug!("filepath.path: {:?}", filepath.path());
-    //                 match fs::read_link(filepath.path()) {
-    //                     Ok(r) => {}
-    //                     Err(_e) => {}
-    //                 };
-    //             }
-    //         } else {
-    //             let mut fdlink = FileData {
-    //                 filename: fname.clone(),
-    //                 parent: "".to_string(),
-    //                 path_buf: filepath.path(),
-    //             };
-    //             debug!("filepath: {:?}", filepath);
-    //             match fs::read_link(filepath.path()) {
-    //                 Ok(r) => {
-    //                     debug!("read link: {:?}", r);
-    //                 }
-    //                 Err(_e) => {
-    //                     debug!("read link error: {:?}", _e);
-    //                 }
-    //             };
-    //             fdata.insert(format!("links_{}", fname), fdlink);
-    //         }
-    //     }
-    // }
 
     fdata.sort_by(|a, b| {
         let depth_a = a.path_buf.components().count();
@@ -106,14 +63,33 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-
-pub fn check_link(filename: String, conf: Conf) -> bool {
-    let link_origin = conf::
-    return path.as_path().is_symlink();
+pub fn check_link(filename: &String, conf: &Conf) -> bool {
+    let link_file = Path::new(&conf.dlinks).join(&filename);
+    debug!("check_link >> filename: {:?}", filename);
+    if link_file.is_symlink() {
+        match fs::read_link(link_file) {
+            Ok(l) => {
+                debug!("check_link >> found link with target {:?}", l);
+                let target = Path::new(&conf.dscripts)
+                    .canonicalize()
+                    .unwrap()
+                    .join(&filename);
+                if l == target {
+                    debug!("check_link >> link target matches script {:?}", filename);
+                    return true;
+                } else {
+                    return false;
+                }
+            }
+            Err(_e) => return false,
+        }
+    } else {
+        false
+    }
 }
 
 pub fn pretty_print(fdata: Vec<FileData>) {
-    for (file) in fdata {
+    for file in fdata {
         let mut status_str = "".to_string();
         let symbol_str = " -> ".to_string();
         let mut origin_str = "".to_string();

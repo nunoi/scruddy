@@ -1,4 +1,8 @@
-use std::{fs, path::PathBuf, process::exit};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::exit,
+};
 
 use config::{Config, File, FileFormat};
 use log::debug;
@@ -67,11 +71,19 @@ impl AppConf {
         };
 
         self.conf = match cfg.try_deserialize::<Conf>() {
-            Ok(res) => res,
+            Ok(mut res) => {
+                res.dlinks = Self::canonicalize(&res.dlinks);
+                res.dscripts = Self::canonicalize(&res.dscripts);
+                res
+            }
             Err(e) => {
                 panic!("ERROR: {}", e);
             }
         };
+    }
+
+    fn canonicalize(f: &String) -> String {
+        return Path::new(f).canonicalize().unwrap().display().to_string();
     }
 
     fn print_sample_config(&self) {

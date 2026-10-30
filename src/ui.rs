@@ -15,9 +15,6 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData};
-use crate::message;
-use crate::utils::LinkStatus::*;
-use crate::utils::{self};
 
 pub struct App {
     conf: Conf,
