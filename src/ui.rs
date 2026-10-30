@@ -204,6 +204,7 @@ impl App {
             .bold()
             .centered()
             .bg(palette.bg)
+            .fg(palette.fg)
             .render(area, buf);
     }
 
@@ -214,6 +215,7 @@ impl App {
         )
         .centered()
         .bg(palette.bg)
+        .fg(palette.fg)
         .render(area, buf);
     }
 
