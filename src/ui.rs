@@ -31,19 +31,10 @@ struct FileList {
     state: ListState,
 }
 
-fn load_file_items(conf: &Conf) -> Vec<FileData> {
-    let fdata = filedata::load_files(conf);
-    let mut fdlist: Vec<FileData> = Vec::new();
-    for (f) in fdata {
-        fdlist.push(f);
-    }
-    fdlist
-}
-
 impl App {
     pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
-        let fdlist: Vec<FileData> = load_file_items(&conf);
+        let fdlist: Vec<FileData> = filedata::load_files(&conf);
         Self {
             conf: conf,
             should_exit: false,
@@ -68,7 +59,7 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            // self.file_list.items = load_file_items(&self.conf);
+            self.file_list.items = filedata::load_files(&self.conf);
         }
         Ok(())
     }
@@ -112,17 +103,17 @@ impl App {
         let current = self.file_list.state.selected().unwrap_or(0);
         let mut next = current;
 
-        loop {
-            next = if next >= self.file_list.items.len() - 1 {
-                0
-            } else {
-                next + 1
-            };
+        // loop {
+        next = if next >= self.file_list.items.len() - 1 {
+            0
+        } else {
+            next + 1
+        };
 
-            // if !self.file_list.items[next].is_dir || next == current {
-            //     break;
-            // }
-        }
+        // if next == current {
+        //     break;
+        // }
+        // }
         self.file_list.state.select(Some(next));
     }
 
@@ -134,17 +125,17 @@ impl App {
         let current = self.file_list.state.selected().unwrap_or(0);
         let mut previous = current;
 
-        loop {
-            previous = if previous <= 0 {
-                self.file_list.items.len() - 1
-            } else {
-                previous - 1
-            };
+        // loop {
+        previous = if previous <= 0 {
+            self.file_list.items.len() - 1
+        } else {
+            previous - 1
+        };
 
-            // if !self.file_list.items[previous].is_dir || previous == current {
-            //     break;
-            // }
-        }
+        // if previous == current {
+        //     break;
+        // }
+        // }
         self.file_list.state.select(Some(previous));
     }
 
@@ -198,8 +189,8 @@ impl Widget for &mut App {
         let content_layout = Layout::vertical([Constraint::Fill(1), Constraint::Length(5)]);
         let [list_area, item_area] = content_area.layout(&content_layout);
 
-        App::render_header(header_area, buf);
-        App::render_footer(footer_area, buf);
+        self.render_header(header_area, buf);
+        self.render_footer(footer_area, buf);
         self.render_list(list_area, buf);
         self.render_selected_item(item_area, buf);
     }
@@ -207,18 +198,22 @@ impl Widget for &mut App {
 
 /// Rendering logic for the app
 impl App {
-    fn render_header(area: Rect, buf: &mut Buffer) {
+    fn render_header(&self, area: Rect, buf: &mut Buffer) {
+        let palette = self.theme.palette();
         Paragraph::new("scruddy - a friendly scruffy script linking buddy")
             .bold()
             .centered()
+            .bg(palette.bg)
             .render(area, buf);
     }
 
-    fn render_footer(area: Rect, buf: &mut Buffer) {
+    fn render_footer(&self, area: Rect, buf: &mut Buffer) {
+        let palette = self.theme.palette();
         Paragraph::new(
             "Use ↓↑ to move, → to change status, g/G to go top/bottom, +/- to change theme.",
         )
         .centered()
+        .bg(palette.bg)
         .render(area, buf);
     }
 
@@ -228,6 +223,7 @@ impl App {
             .borders(Borders::TOP)
             .border_set(symbols::border::PLAIN)
             .border_style(Style::default().fg(palette.muted))
+            .bg(palette.bg)
             .title_style(Style::default().bg(palette.accent).bold());
 
         // Iterate through all elements in the `items` and stylize them.
@@ -300,26 +296,32 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
-        // let palette = self.theme.palette();
+        let palette = self.theme.palette();
+        let mut txt = item.filename.clone();
         // let mut txt = item.lnkparent.clone();
         // txt.push_str("/");
         // txt.push_str(&item.filename);
         // txt.push_str(" -> ");
         // txt.push_str(&item.link);
-        // let mut sdirtxt = Line::from("Scripts directory: ".to_string());
+        let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         // if item.in_scripts {
-        //     sdirtxt.push_span(item.path_buf.display().to_string());
+        sdirtxt.push_span(item.path_buf.display().to_string());
         // }
-        // let mut ldirtxt = Line::from("Links directory:   ".to_string());
+        let mut ldirtxt = Line::from("Links directory:   ".to_string());
         // if item.in_links {
         //     ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
-        //     // ldirtxt.push_span(item.path_buf.display().to_string());
+        ldirtxt.push_span(item.path_buf.display().to_string());
         // }
-        // let theme_name = match self.show_theme {
-        //     false => Line::from(""),
-        //     true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
-        // };
-        // debug!("{:?}", item);
+        let theme_name = match self.show_theme {
+            false => Line::from(""),
+            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        };
+        debug!("get_info >> item: {:?}", item);
+        let st = vec![Span::styled(
+            txt,
+            Style::default().bg(palette.success).fg(palette.bg),
+        )];
+
         // let st = match item.status {
         //     ValidLink => vec![Span::styled(
         //         txt,
@@ -355,10 +357,7 @@ impl App {
         //         Style::default().fg(palette.error),
         //     )],
         // };
-        // let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
-        // l
-        let ldirtxt = Line::from("Links directory:   ".to_string());
-        let l = vec![ldirtxt];
+        let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
         l
     }
 }
@@ -373,25 +372,9 @@ impl App {
 
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
-    // if value.is_dir {
-    //     return ListItem::new(Line::styled(format!("{}", value.parent), palette.muted));
-    // }
-    // let lnk = utils::get_link(&value.path_buf, &dest);
-    // let status = &value.status;
-    // let line = match status {
-    //     EInvalidLink | Error | EInvalidFile => Line::styled(
-    //         format!("   ✗ {}", value.path_buf.to_str().unwrap()),
-    //         Style::default().fg(palette.error),
-    //     ),
-    //     ValidLink => Line::styled(
-    //         format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-    //         Style::default().fg(palette.accent),
-    //     ),
-    //     ENoFile | ValidNoLink => Line::styled(
-    //         format!("   ☐ {}", value.path_buf.to_str().unwrap()),
-    //         Style::default().fg(palette.fg),
-    //     ),
-    // };
-    let line = "".to_string();
+    let line = Line::styled(
+        format!("   ✓ {}", value.path_buf.to_str().unwrap()),
+        Style::default().fg(palette.accent),
+    );
     ListItem::new(line)
 }
