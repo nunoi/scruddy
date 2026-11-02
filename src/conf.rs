@@ -83,7 +83,10 @@ impl AppConf {
     }
 
     fn canonicalize(f: &String) -> String {
-        return Path::new(f).canonicalize().unwrap().display().to_string();
+        match Path::new(f).canonicalize() {
+            Ok(p) => p.display().to_string(),
+            Err(e) => panic!("Error reading '{}'\n{}", f, e.to_string()),
+        }
     }
 
     fn print_sample_config(&self) {
@@ -139,7 +142,6 @@ title = "scruddy configuration file"
 theme = "CatppuccinMocha"
 dscripts = "/home/user/src/bash-scripts/src"
 dlinks = "/home/user/bin"
-min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
            "legacy/",

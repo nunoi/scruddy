@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use is_executable::IsExecutable;
 use log::debug;
+use log::trace;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
@@ -16,7 +17,7 @@ pub struct FileData {
     pub islinked: bool,
 }
 
-pub fn load_files(conf: &Conf) -> Vec<FileData> {
+pub fn get_file_list(conf: &Conf) -> Vec<FileData> {
     let mut fdata = Vec::new();
     // let mut last_path = "".to_string();
     let file_list: Vec<walkdir::DirEntry> = WalkDir::new(&conf.dscripts)
@@ -29,7 +30,7 @@ pub fn load_files(conf: &Conf) -> Vec<FileData> {
         .collect();
     for file in file_list {
         let p = PathBuf::from(file.path());
-        debug!("load_files >> file: {}", p.display());
+        trace!("get_file_list >> file: {}", p.display());
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
             let fname = p.file_name().unwrap().display().to_string();
             let fpath = p.parent().unwrap().display().to_string();
@@ -116,7 +117,6 @@ title = "scruddy configuration file"
 theme = "CatppuccinMocha"
 dscripts = "/home/user/src/bash-scripts/src"
 dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
            "legacy/",

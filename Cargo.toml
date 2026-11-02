@@ -9,11 +9,11 @@ color-eyre = "0.6.5"
 config = "0.15.27"
 crossterm = "0.29.0"
 dirs-next = "2.0.0"
+env_logger = "0.11.11"
 is_executable = "1.0.6"
-log = { version = "0.4.34", features = ["release_max_level_off"] }
+log = { version = "0.4.35", features = ["release_max_level_off"] }
 ratatui = "0.30.2"
 ratatui-themes = "0.3.0"
 serde = { version = "1.0.229", features = ["derive"] }
-stderrlog = "0.6.0"
 toml = "1.1.8"
 walkdir = "2.5.0"

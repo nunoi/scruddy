@@ -1,5 +1,4 @@
 use clap::Parser;
-use log::LevelFilter;
 use std::{env, process::exit};
 
 use crate::conf::AppConf;
@@ -29,19 +28,14 @@ fn main() {
     let args = Arguments::parse();
 
     // Logs are only available in debug versions (configured in Cargo.toml)
-    stderrlog::new()
-        .module(module_path!())
-        .quiet(false)
-        .verbosity(LevelFilter::Debug)
-        .init()
-        .unwrap();
+    env_logger::init();
 
     let mut configuration: AppConf = AppConf::new();
     configuration.load_conf(None);
     let conf = configuration.get_conf();
 
     if args.print {
-        let fdata = filedata::load_files(&conf);
+        let fdata = filedata::get_file_list(&conf);
         filedata::pretty_print(fdata);
         exit(0);
     }

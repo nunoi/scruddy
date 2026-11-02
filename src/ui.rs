@@ -15,6 +15,7 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData};
+use crate::utils;
 
 pub struct App {
     conf: Conf,
@@ -34,7 +35,7 @@ struct FileList {
 impl App {
     pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
-        let fdlist: Vec<FileData> = filedata::load_files(&conf);
+        let fdlist: Vec<FileData> = filedata::get_file_list(&conf);
         Self {
             conf: conf,
             should_exit: false,
@@ -59,7 +60,7 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            self.file_list.items = filedata::load_files(&self.conf);
+            self.file_list.items = filedata::get_file_list(&self.conf);
         }
         Ok(())
     }
@@ -83,12 +84,14 @@ impl App {
         self.show_theme = true;
         let current = self.theme.name;
         self.theme = Theme::new(current.next());
+        self.palette = self.theme.palette();
     }
 
     fn theme_prev(&mut self) {
         self.show_theme = true;
         let current = self.theme.name;
         self.theme = Theme::new(current.prev());
+        self.palette = self.theme.palette();
     }
 
     // const fn select_none(&mut self) {
@@ -148,31 +151,30 @@ impl App {
     }
 
     /// Changes the status of the selected list item
+    // TODO: add errors ( -> Result<(), error> )
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
-            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
-            // let status = &self.file_list.items[i].status;
-            // match status {
-            //     utils::LinkStatus::ValidLink => {
-            //         let mut lname = self.conf.dlinks.clone();
-            //         lname.push_str("/");
-            //         lname.push_str(&self.file_list.items[i].filename);
-            //         utils::remove_link(lname);
-            //     }
-            //     utils::LinkStatus::ValidNoLink => {
-            //         let mut lname = self.conf.dlinks.clone();
-            //         lname.push_str("/");
-            //         lname.push_str(&self.file_list.items[i].filename);
-            //         if let Some(_lname) =
-            //             utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
-            //         {
-            //             ()
-            //         } else {
-            //             // TODO: display error message
-            //         }
-            //     }
-            //     _ => self.show_error = true,
-            // }
+            let status = &self.file_list.items[i].islinked;
+            match status {
+                true => {
+                    let mut lname = self.conf.dlinks.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    utils::remove_link(lname);
+                }
+                false => {
+                    let mut lname = self.conf.dlinks.clone();
+                    lname.push_str("/");
+                    lname.push_str(&self.file_list.items[i].filename);
+                    if let Some(_lname) =
+                        utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
+                    {
+                        ()
+                    } else {
+                        // TODO: display error message
+                    }
+                }
+            }
         }
     }
 }
@@ -199,23 +201,18 @@ impl Widget for &mut App {
 /// Rendering logic for the app
 impl App {
     fn render_header(&self, area: Rect, buf: &mut Buffer) {
-        let palette = self.theme.palette();
         Paragraph::new("scruddy - a friendly scruffy script linking buddy")
             .bold()
             .centered()
-            .bg(palette.bg)
-            .fg(palette.fg)
+            .fg(self.palette.secondary)
             .render(area, buf);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
-        let palette = self.theme.palette();
         Paragraph::new(
             "Use ↓↑ to move, → to change status, g/G to go top/bottom, +/- to change theme.",
         )
         .centered()
-        .bg(palette.bg)
-        .fg(palette.fg)
         .render(area, buf);
     }
 
@@ -225,7 +222,6 @@ impl App {
             .borders(Borders::TOP)
             .border_set(symbols::border::PLAIN)
             .border_style(Style::default().fg(palette.muted))
-            .bg(palette.bg)
             .title_style(Style::default().bg(palette.accent).bold());
 
         // Iterate through all elements in the `items` and stylize them.
@@ -284,7 +280,7 @@ impl App {
             .borders(Borders::TOP)
             .border_set(symbols::border::PLAIN)
             // .border_style(palette.secondary)
-            .bg(palette.bg)
+            // .bg(palette.bg)
             .padding(Padding::horizontal(1));
 
         // We can now render the item info
@@ -364,19 +360,18 @@ impl App {
     }
 }
 
-// const fn alternate_colors(palette: ThemePalette, i: usize) -> Color {
-//     if i.is_multiple_of(2) {
-//         palette.bg
-//     } else {
-//         palette.bg
-//     }
-// }
-
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
     let line = Line::styled(
         format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-        Style::default().fg(palette.accent),
+        Style::default().fg(get_color(palette, value.islinked)),
     );
     ListItem::new(line)
+}
+
+fn get_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
+    match islinked {
+        true => palette.success,
+        false => palette.fg,
+    }
 }
