@@ -289,32 +289,44 @@ impl App {
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
         let palette = self.theme.palette();
-        let mut txt = item.filename.clone();
-        // let mut txt = item.lnkparent.clone();
-        // txt.push_str("/");
-        // txt.push_str(&item.filename);
-        // txt.push_str(" -> ");
-        // txt.push_str(&item.link);
+        let script_file = item.path_buf.display().to_string();
+        let link_file = self.get_link_full_path(&item.filename);
+        let link_txt = match filedata::check_file_exists(&item.filename, &self.conf) {
+            true => {
+                let mut s = self.get_link_full_path(&item.filename);
+                s.push_str("->");
+                s.push_str(&script_file);
+                s
+            }
+            false => "".to_string(),
+        };
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
-        // if item.in_scripts {
-        sdirtxt.push_span(item.path_buf.display().to_string());
-        // }
+        sdirtxt.push_span(script_file);
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        // if item.in_links {
-        //     ldirtxt.push_span(item.lnkparent.clone() + "/" + &item.filename);
-        ldirtxt.push_span(item.path_buf.display().to_string());
-        // }
+        ldirtxt.push_span(link_file);
+        debug!("get_info >> item: {:?}", item);
+        let st = vec![Span::styled(
+            link_txt,
+            Style::default().bg(palette.success).fg(palette.bg),
+        )];
         let theme_name = match self.show_theme {
             false => Line::from(""),
             true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
         };
-        debug!("get_info >> item: {:?}", item);
-        let st = vec![Span::styled(
-            txt,
-            Style::default().bg(palette.success).fg(palette.bg),
-        )];
         let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
         l
+    }
+
+    fn get_link_full_path(&self, fname: &str) -> String {
+        let s = Path::new(&self.conf.dlinks)
+            .join(fname)
+            .display()
+            .to_string();
+        debug!(
+            "get_link_full_path >> Full path in links for file {}: {}",
+            fname, s
+        );
+        s
     }
 }
 
@@ -322,12 +334,12 @@ impl App {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
     let line = Line::styled(
         format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-        Style::default().fg(get_color(palette, value.islinked)),
+        Style::default().fg(get_item_color(palette, value.islinked)),
     );
     ListItem::new(line)
 }
 
-fn get_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
+fn get_item_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
     match islinked {
         true => palette.success,
         false => palette.fg,

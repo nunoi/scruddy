@@ -1,7 +1,6 @@
 use std::os::unix::fs as unix_fs;
 use std::{fs, path::PathBuf};
 
-use clap::Error;
 use log::*;
 
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]

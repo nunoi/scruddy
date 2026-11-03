@@ -64,6 +64,12 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
+pub fn check_file_exists(filename: &String, conf: &Conf) -> bool {
+    let file = Path::new(&conf.dlinks).join(&filename);
+    debug!("check_file_exists >> filename: {:?}", filename);
+    return file.exists();
+}
+
 pub fn check_link(filename: &String, conf: &Conf) -> bool {
     let link_file = Path::new(&conf.dlinks).join(&filename);
     debug!("check_link >> filename: {:?}", filename);
