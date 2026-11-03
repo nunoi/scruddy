@@ -1,5 +1,6 @@
 use log::debug;
 use std::error::Error;
+use std::path::Path;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
@@ -20,8 +21,8 @@ use crate::utils;
 pub struct App {
     conf: Conf,
     should_exit: bool,
-    show_error: bool,
     show_theme: bool,
+    error_message: Option<String>,
     file_list: FileList,
     theme: Theme,
     palette: ThemePalette,
@@ -39,8 +40,8 @@ impl App {
         Self {
             conf: conf,
             should_exit: false,
-            show_error: false,
             show_theme: false,
+            error_message: None,
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             palette: Theme::new(tname.parse::<ThemeName>().unwrap()).palette(),
             file_list: FileList {
@@ -151,27 +152,24 @@ impl App {
     }
 
     /// Changes the status of the selected list item
-    // TODO: add errors ( -> Result<(), error> )
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
             let status = &self.file_list.items[i].islinked;
             match status {
                 true => {
-                    let mut lname = self.conf.dlinks.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    utils::remove_link(lname);
+                    let lfile =
+                        Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
+                    match utils::remove_link(lfile) {
+                        Ok(()) => (),
+                        Err(e) => self.error_message = Some(e),
+                    }
                 }
                 false => {
-                    let mut lname = self.conf.dlinks.clone();
-                    lname.push_str("/");
-                    lname.push_str(&self.file_list.items[i].filename);
-                    if let Some(_lname) =
-                        utils::make_link(self.file_list.items[i].path_buf.clone(), lname)
-                    {
-                        ()
-                    } else {
-                        // TODO: display error message
+                    let lfile =
+                        Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
+                    match utils::make_link(self.file_list.items[i].path_buf.clone(), lfile) {
+                        Ok(()) => (),
+                        Err(e) => self.error_message = Some(e),
                     }
                 }
             }
@@ -265,13 +263,9 @@ impl App {
             ))]
         };
 
-        let text = match self.show_error {
-            false => info,
-            true => vec![
-                Line::from("ERROR: cannot link or unlink existing files/links")
-                    .fg(palette.bg)
-                    .bg(palette.error),
-            ],
+        let text = match self.error_message {
+            None => info,
+            Some(ref e) => vec![Line::from(e.to_string()).fg(palette.bg).bg(palette.error)],
         };
 
         // We show the list item's info under the list in this paragraph
@@ -289,8 +283,8 @@ impl App {
             .fg(palette.fg)
             .wrap(Wrap { trim: false })
             .render(area, buf);
-        self.show_error = false;
         self.show_theme = false;
+        self.error_message = None;
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
@@ -319,42 +313,6 @@ impl App {
             txt,
             Style::default().bg(palette.success).fg(palette.bg),
         )];
-
-        // let st = match item.status {
-        //     ValidLink => vec![Span::styled(
-        //         txt,
-        //         Style::default().bg(palette.success).fg(palette.bg),
-        //     )],
-        //     ValidNoLink => vec![
-        //         Span::styled(
-        //             message::get_status_message(item.status.clone()),
-        //             Style::default(),
-        //         ),
-        //         " ".into(),
-        //         Span::styled(self.conf.dlinks.to_string(), Style::default()),
-        //     ],
-        //     EInvalidFile => vec![Span::styled(
-        //         message::get_status_message(item.status.clone()),
-        //         Style::default().fg(palette.error),
-        //     )],
-        //     EInvalidLink => vec![Span::styled(
-        //         // message::get_status_message(item.status.clone()),
-        //         txt,
-        //         Style::default().bg(palette.error).fg(palette.bg),
-        //     )],
-        //     ENoFile => vec![
-        //         Span::styled(
-        //             message::get_status_message(item.status.clone()),
-        //             Style::default(),
-        //         ),
-        //         " ".into(),
-        //         Span::styled(self.conf.dlinks.to_string(), Style::default()),
-        //     ],
-        //     Error => vec![Span::styled(
-        //         message::get_status_message(item.status.clone()),
-        //         Style::default().fg(palette.error),
-        //     )],
-        // };
         let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
         l
     }
