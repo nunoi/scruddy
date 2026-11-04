@@ -16,7 +16,7 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
-use crate::filedata::{self, FileData};
+use crate::filedata::{self, FileData, get_expected_link_file};
 use crate::utils;
 
 pub struct App {
@@ -295,19 +295,16 @@ impl App {
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        match self.get_link_full_path(&item.filename) {
-            Some(f) => ldirtxt.push_span(f),
-            None => (),
-        };
+        let tmp = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
+        if !tmp.is_empty() {
+            ldirtxt.push_span(tmp);
+        }
         debug!("get_info >> item: {:?}", item);
         // let mut l = vec![ldirtxt, sdirtxt, Line::from(st), theme_txt];
         let mut lines = vec![ldirtxt, sdirtxt];
         match item.islinked {
             true => {
-                let mut s = match self.get_link_full_path(&item.filename) {
-                    Some(f) => f,
-                    None => "".to_string(),
-                };
+                let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
                 s.push_str(" -> ");
                 s.push_str(&script_file);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
@@ -360,10 +357,15 @@ pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
     for file in fdata {
         let (status_str, origin_str) = match file.islinked {
             false => ("✗ ".to_string(), "[NO LINK]".to_string()),
-            true => ("✓ ".to_string(), conf.dlinks.clone() + "/" + &file.filename),
+            true => (
+                "✓ ".to_string(),
+                get_expected_link_file(&file.path_buf, conf)
+                    .display()
+                    .to_string(),
+            ),
         };
         let symbol_str = " -> ".to_string();
-        let target_str = file.parent + "/" + &file.filename;
+        let target_str = file.path_buf.display().to_string();
         let mut txt = status_str + &origin_str + &symbol_str + &target_str;
         txt = truncate_paths(&conf.dscripts, &conf.dlinks, txt);
         println!("{}", txt);

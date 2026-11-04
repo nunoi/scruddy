@@ -61,9 +61,28 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
+pub fn get_expected_link_file(script: &PathBuf, conf: &Conf) -> PathBuf {
     let sname = script.file_name().unwrap().display().to_string();
-    let link_file = Path::new(&conf.dlinks).join(&sname);
+    Path::new(&conf.dlinks).join(&sname)
+}
+
+pub fn get_actual_link_file(script: &PathBuf, conf: &Conf) -> Option<PathBuf> {
+    let l = get_expected_link_file(script, conf);
+    match l.exists() {
+        true => Some(l),
+        false => None,
+    }
+}
+
+pub fn get_actual_link_file_name(script: &PathBuf, conf: &Conf) -> String {
+    match get_actual_link_file(script, conf) {
+        Some(f) => f.display().to_string(),
+        None => "".to_string(),
+    }
+}
+
+pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
+    let link_file = get_expected_link_file(script, conf);
     debug!(
         "check_link >> checking for link with filename: {:?}",
         link_file
