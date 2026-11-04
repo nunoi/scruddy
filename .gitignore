@@ -32,3 +32,4 @@ log.txt
 *.log
 **/*.bak
 .vscode
+.idea

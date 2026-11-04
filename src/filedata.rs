@@ -19,10 +19,7 @@ pub struct FileData {
 
 pub fn get_file_list(conf: &Conf) -> Vec<FileData> {
     let mut fdata = Vec::new();
-    // let mut last_path = "".to_string();
     let file_list: Vec<walkdir::DirEntry> = WalkDir::new(&conf.dscripts)
-        // .contents_first(true)
-        // .sort_by(|a, b| a.file_name().cmp(b.file_name()))
         .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
@@ -37,8 +34,8 @@ pub fn get_file_list(conf: &Conf) -> Vec<FileData> {
             let fd = FileData {
                 filename: fname.clone(),
                 parent: fpath,
-                path_buf: p,
-                islinked: check_link(&fname, conf),
+                path_buf: p.clone(),
+                islinked: check_link(&p, conf),
             };
             fdata.push(fd);
         }
@@ -64,25 +61,21 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn check_file_exists(filename: &String, conf: &Conf) -> bool {
-    let file = Path::new(&conf.dlinks).join(&filename);
-    debug!("check_file_exists >> filename: {:?}", filename);
-    return file.exists();
-}
-
-pub fn check_link(filename: &String, conf: &Conf) -> bool {
-    let link_file = Path::new(&conf.dlinks).join(&filename);
-    debug!("check_link >> filename: {:?}", filename);
+pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
+    let sname = script.file_name().unwrap().display().to_string();
+    let link_file = Path::new(&conf.dlinks).join(&sname);
+    debug!(
+        "check_link >> checking for link with filename: {:?}",
+        link_file
+    );
     if link_file.is_symlink() {
         match fs::read_link(link_file) {
             Ok(l) => {
-                debug!("check_link >> found link with target {:?}", l);
-                let target = Path::new(&conf.dscripts)
-                    .canonicalize()
-                    .unwrap()
-                    .join(&filename);
-                if l == target {
-                    debug!("check_link >> link target matches script {:?}", filename);
+                if l == *script {
+                    debug!(
+                        "check_link >> script file {:?} has a link with matching target",
+                        &script
+                    );
                     return true;
                 } else {
                     return false;
@@ -92,22 +85,6 @@ pub fn check_link(filename: &String, conf: &Conf) -> bool {
         }
     } else {
         false
-    }
-}
-
-pub fn pretty_print(fdata: Vec<FileData>) {
-    for file in fdata {
-        let mut status_str = "".to_string();
-        let symbol_str = " -> ".to_string();
-        let mut origin_str = "".to_string();
-        let mut target_str = "".to_string();
-        if !file.path_buf.is_dir() {
-            status_str = "✓ ".to_string();
-            origin_str = file.islinked.to_string();
-            target_str = file.parent + "/" + &file.filename;
-        }
-        let txt = status_str + &origin_str + &symbol_str + &target_str;
-        println!("{}", txt);
     }
 }
 

@@ -36,7 +36,7 @@ fn main() {
 
     if args.print {
         let fdata = filedata::get_file_list(&conf);
-        filedata::pretty_print(fdata);
+        ui::pretty_print(&conf, fdata);
         exit(0);
     }
     if args.info {

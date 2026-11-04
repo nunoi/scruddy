@@ -1,3 +1,4 @@
+use crossterm::terminal;
 use log::debug;
 use std::error::Error;
 use std::path::Path;
@@ -38,7 +39,7 @@ impl App {
         let tname = conf.theme.clone();
         let fdlist: Vec<FileData> = filedata::get_file_list(&conf);
         Self {
-            conf: conf,
+            conf,
             should_exit: false,
             show_theme: false,
             error_message: None,
@@ -253,8 +254,7 @@ impl App {
     fn render_selected_item(&mut self, area: Rect, buf: &mut Buffer) {
         let palette = self.theme.palette();
         // We get the info depending on the item's state.
-        let info = if let Some(i) = self.file_list.state.selected() {
-            // let lnk = utils::get_link(&self.file_list.items[i].path_buf, &self.conf.dlinks);
+        let mut info = if let Some(i) = self.file_list.state.selected() {
             self.get_info(&self.file_list.items[i])
         } else {
             vec![Line::from(Span::styled(
@@ -265,16 +265,18 @@ impl App {
 
         let text = match self.error_message {
             None => info,
-            Some(ref e) => vec![Line::from(e.to_string()).fg(palette.bg).bg(palette.error)],
+            Some(ref e) => {
+                info.push(Line::from(e.to_string()).fg(palette.bg).bg(palette.error));
+                info
+            }
         };
+        debug!("Text: {:?}", text);
 
         // We show the list item's info under the list in this paragraph
         let block = Block::new()
             .title(Line::raw("Info").centered())
             .borders(Borders::TOP)
             .border_set(symbols::border::PLAIN)
-            // .border_style(palette.secondary)
-            // .bg(palette.bg)
             .padding(Padding::horizontal(1));
 
         // We can now render the item info
@@ -290,58 +292,98 @@ impl App {
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
         let palette = self.theme.palette();
         let script_file = item.path_buf.display().to_string();
-        let link_file = self.get_link_full_path(&item.filename);
-        let link_txt = match filedata::check_file_exists(&item.filename, &self.conf) {
-            true => {
-                let mut s = self.get_link_full_path(&item.filename);
-                s.push_str("->");
-                s.push_str(&script_file);
-                s
-            }
-            false => "".to_string(),
-        };
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
-        sdirtxt.push_span(script_file);
+        sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        ldirtxt.push_span(link_file);
-        debug!("get_info >> item: {:?}", item);
-        let st = vec![Span::styled(
-            link_txt,
-            Style::default().bg(palette.success).fg(palette.bg),
-        )];
-        let theme_name = match self.show_theme {
-            false => Line::from(""),
-            true => Line::from("Theme: ".to_string() + &self.theme.name.to_string()),
+        match self.get_link_full_path(&item.filename) {
+            Some(f) => ldirtxt.push_span(f),
+            None => (),
         };
-        let l = vec![ldirtxt, sdirtxt, Line::from(st), theme_name];
-        l
+        debug!("get_info >> item: {:?}", item);
+        // let mut l = vec![ldirtxt, sdirtxt, Line::from(st), theme_txt];
+        let mut lines = vec![ldirtxt, sdirtxt];
+        match item.islinked {
+            true => {
+                let mut s = match self.get_link_full_path(&item.filename) {
+                    Some(f) => f,
+                    None => "".to_string(),
+                };
+                s.push_str(" -> ");
+                s.push_str(&script_file);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                lines.push(Line::from(vec![Span::styled(
+                    st,
+                    Style::default().bg(palette.success).fg(palette.bg),
+                )]));
+            }
+            false => (),
+        };
+        let _theme_txt = match self.show_theme {
+            false => (),
+            true => lines.push(Line::from(
+                "Theme: ".to_string() + &self.theme.name.to_string(),
+            )),
+        };
+        lines
     }
 
-    fn get_link_full_path(&self, fname: &str) -> String {
-        let s = Path::new(&self.conf.dlinks)
-            .join(fname)
-            .display()
-            .to_string();
-        debug!(
-            "get_link_full_path >> Full path in links for file {}: {}",
-            fname, s
-        );
-        s
+    fn get_link_full_path(&self, fname: &str) -> Option<String> {
+        let f = Path::new(&self.conf.dlinks).join(fname);
+        match f.exists() {
+            true => Some(f.display().to_string()),
+            false => None,
+        }
     }
 }
 
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
+    let symbol = match value.islinked {
+        true => "   ✓ ",
+        false => "   ✗ ",
+    };
     let line = Line::styled(
-        format!("   ✓ {}", value.path_buf.to_str().unwrap()),
-        Style::default().fg(get_item_color(palette, value.islinked)),
+        format!("{} {}", symbol, value.path_buf.to_str().unwrap()),
+        Style::default().fg(get_item_fg_color(palette, value.islinked)),
     );
     ListItem::new(line)
 }
 
-fn get_item_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
+fn get_item_fg_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
     match islinked {
         true => palette.success,
         false => palette.fg,
     }
+}
+
+pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
+    for file in fdata {
+        let (status_str, origin_str) = match file.islinked {
+            false => ("✗ ".to_string(), "[NO LINK]".to_string()),
+            true => ("✓ ".to_string(), conf.dlinks.clone() + "/" + &file.filename),
+        };
+        let symbol_str = " -> ".to_string();
+        let target_str = file.parent + "/" + &file.filename;
+        let mut txt = status_str + &origin_str + &symbol_str + &target_str;
+        txt = truncate_paths(&conf.dscripts, &conf.dlinks, txt);
+        println!("{}", txt);
+    }
+}
+
+fn truncate_paths(spath: &str, lpath: &str, text: String) -> String {
+    let s = text;
+    if s.len() >= get_columns() as usize {
+        return s
+            .replace(spath, "<SCRIPTS_DIR>")
+            .replace(lpath, "<LINKS_DIR>");
+    }
+    s
+}
+
+fn get_columns() -> u16 {
+    let mut cols: u16 = 80;
+    if let Ok((columns, _rows)) = terminal::size() {
+        cols = columns;
+    }
+    cols
 }
