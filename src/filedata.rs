@@ -61,13 +61,13 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn get_expected_link_file(script: &PathBuf, conf: &Conf) -> PathBuf {
+pub fn get_tentative_link_file(script: &PathBuf, conf: &Conf) -> PathBuf {
     let sname = script.file_name().unwrap().display().to_string();
     Path::new(&conf.dlinks).join(&sname)
 }
 
 pub fn get_actual_link_file(script: &PathBuf, conf: &Conf) -> Option<PathBuf> {
-    let l = get_expected_link_file(script, conf);
+    let l = get_tentative_link_file(script, conf);
     match l.exists() {
         true => Some(l),
         false => None,
@@ -81,8 +81,19 @@ pub fn get_actual_link_file_name(script: &PathBuf, conf: &Conf) -> String {
     }
 }
 
+pub fn get_actual_link_target_file_name(script: &PathBuf, conf: &Conf) -> Option<String> {
+    if let Some(lnk) = get_actual_link_file(script, conf) {
+        match fs::read_link(lnk) {
+            Ok(lt) => Some(lt.display().to_string()),
+            Err(_e) => None,
+        }
+    } else {
+        None
+    }
+}
+
 pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
-    let link_file = get_expected_link_file(script, conf);
+    let link_file = get_tentative_link_file(script, conf);
     debug!(
         "check_link >> checking for link with filename: {:?}",
         link_file
@@ -110,99 +121,60 @@ pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conf;
+
+    fn setup() -> Vec<String> {
+        let ignore = vec![
+            "classdojo/".to_string(),
+            "legacy/".to_string(),
+            "samba/".to_string(),
+        ];
+        ignore
+    }
 
     #[test]
     fn test_ignore() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-max_depth = "2"
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let ignore = setup();
         assert_eq!(
             true,
-            is_ignored(&"/src/legacy/tvtime.sh".to_string(), &conf.ignore)
+            is_ignored(&"/src/legacy/tvtime.sh".to_string(), &ignore)
         );
         assert_eq!(
             true,
-            is_ignored(&"/src/samba/README.md".to_string(), &conf.ignore)
+            is_ignored(&"/src/samba/README.md".to_string(), &ignore)
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/legacy/irexec.sh".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/samba/README.md".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }
 
     #[test]
     fn test_ignore_should_be_false() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
-        assert_eq!(
-            false,
-            is_ignored(&"/src/legacy.sh".to_string(), &conf.ignore)
-        );
-        assert_eq!(false, is_ignored(&"/src/samba".to_string(), &conf.ignore));
+        let ignore = setup();
+        assert_eq!(false, is_ignored(&"/src/legacy.sh".to_string(), &ignore));
+        assert_eq!(false, is_ignored(&"/src/samba".to_string(), &ignore));
     }
 
     #[test]
     fn test_ignore_file() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/", 
-           "legacy/", 
-           "konsole/layouts/", 
-           "samba/", 
-           "alacritty.sh" 
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let mut ignore = setup();
+        ignore.push("konsole/layouts/".to_string());
+        ignore.push("alacritty".to_string());
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty.sh".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }
@@ -210,32 +182,21 @@ ignore = [ "classdojo/",
     #[test]
     #[ignore = "not working yet"]
     fn test_ignore_file_not_directory() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user//tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
-
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let mut ignore = setup();
+        ignore.push("konsole/layouts/".to_string());
+        ignore.push("alacritty".to_string());
         assert_eq!(
             false,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty/somescript".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty/alacritty".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }

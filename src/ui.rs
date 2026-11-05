@@ -16,7 +16,7 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
-use crate::filedata::{self, FileData, get_expected_link_file};
+use crate::filedata::{self, FileData, get_tentative_link_file};
 use crate::utils;
 
 pub struct App {
@@ -323,14 +323,6 @@ impl App {
         };
         lines
     }
-
-    fn get_link_full_path(&self, fname: &str) -> Option<String> {
-        let f = Path::new(&self.conf.dlinks).join(fname);
-        match f.exists() {
-            true => Some(f.display().to_string()),
-            false => None,
-        }
-    }
 }
 
 // impl From<&FileData> for ListItem<'_> {
@@ -359,7 +351,7 @@ pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
             false => ("✗ ".to_string(), "[NO LINK]".to_string()),
             true => (
                 "✓ ".to_string(),
-                get_expected_link_file(&file.path_buf, conf)
+                get_tentative_link_file(&file.path_buf, conf)
                     .display()
                     .to_string(),
             ),
