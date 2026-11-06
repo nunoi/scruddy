@@ -14,7 +14,14 @@ pub struct FileData {
     pub filename: String,
     pub parent: String,
     pub path_buf: PathBuf,
-    pub islinked: bool,
+    pub islinked: LinkStatus,
+}
+
+#[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub enum LinkStatus {
+    LINKED,
+    NOTLINKED,
+    UNLINKABLE,
 }
 
 pub fn get_file_list(conf: &Conf) -> Vec<FileData> {
@@ -92,29 +99,39 @@ pub fn get_actual_link_target_file_name(script: &PathBuf, conf: &Conf) -> Option
     }
 }
 
-pub fn check_link(script: &PathBuf, conf: &Conf) -> bool {
+pub fn check_link(script: &PathBuf, conf: &Conf) -> LinkStatus {
     let link_file = get_tentative_link_file(script, conf);
     debug!(
         "check_link >> checking for link with filename: {:?}",
         link_file
     );
-    if link_file.is_symlink() {
-        match fs::read_link(link_file) {
-            Ok(l) => {
-                if l == *script {
-                    debug!(
-                        "check_link >> script file {:?} has a link with matching target",
-                        &script
-                    );
-                    return true;
-                } else {
-                    return false;
-                }
+    match fs::read_link(&link_file) {
+        Ok(l) => {
+            if l == *script {
+                debug!(
+                    "check_link >> script file {:?} has a link with matching target",
+                    &script
+                );
+                return LinkStatus::LINKED;
+            } else {
+                debug!(
+                    "check_link >> error script file {:?} has a link with different target",
+                    &script
+                );
+                return LinkStatus::UNLINKABLE;
             }
-            Err(_e) => return false,
         }
-    } else {
-        false
+        Err(e) => {
+            debug!(
+                "check_link >> error reading symlink '{}' : {}",
+                link_file.display().to_string(),
+                e.to_string()
+            );
+            match e.raw_os_error() {
+                Some(2) => LinkStatus::NOTLINKED, // file does not exist
+                _ => LinkStatus::UNLINKABLE,      // file exists but not symlink
+            }
+        }
     }
 }
 

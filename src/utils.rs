@@ -3,16 +3,6 @@ use std::{fs, path::PathBuf};
 
 use log::*;
 
-#[derive(Debug, PartialEq, Eq, Clone, Hash)]
-pub enum LinkStatus {
-    Error,        // Some error
-    ENoFile,      // File does not exist
-    EInvalidFile, // File exists but is not a link
-    EInvalidLink, // Link exists but not to target
-    ValidLink,    // Link to target
-    ValidNoLink,  // No link exists to script but can be created
-}
-
 pub fn make_link(target: PathBuf, lfile: PathBuf) -> Result<(), String> {
     let t = target.to_str().unwrap();
     match unix_fs::symlink(t, &lfile) {

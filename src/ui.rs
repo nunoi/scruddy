@@ -16,7 +16,7 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
-use crate::filedata::{self, FileData, get_tentative_link_file};
+use crate::filedata::{self, FileData, LinkStatus, get_tentative_link_file};
 use crate::utils;
 
 pub struct App {
@@ -70,7 +70,6 @@ impl App {
     fn handle_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => self.should_exit = true,
-            // KeyCode::Char('h') | KeyCode::Left => self.select_none(),
             KeyCode::Char('j') | KeyCode::Down => self.select_next(),
             KeyCode::Char('k') | KeyCode::Up => self.select_previous(),
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
@@ -96,10 +95,6 @@ impl App {
         self.palette = self.theme.palette();
     }
 
-    // const fn select_none(&mut self) {
-    //     self.file_list.state.select(None);
-    // }
-
     fn select_next(&mut self) {
         if self.file_list.items.is_empty() {
             return;
@@ -108,17 +103,12 @@ impl App {
         let current = self.file_list.state.selected().unwrap_or(0);
         let mut next = current;
 
-        // loop {
         next = if next >= self.file_list.items.len() - 1 {
             0
         } else {
             next + 1
         };
 
-        // if next == current {
-        //     break;
-        // }
-        // }
         self.file_list.state.select(Some(next));
     }
 
@@ -130,17 +120,12 @@ impl App {
         let current = self.file_list.state.selected().unwrap_or(0);
         let mut previous = current;
 
-        // loop {
         previous = if previous <= 0 {
             self.file_list.items.len() - 1
         } else {
             previous - 1
         };
 
-        // if previous == current {
-        //     break;
-        // }
-        // }
         self.file_list.state.select(Some(previous));
     }
 
@@ -152,12 +137,12 @@ impl App {
         self.file_list.state.select_last();
     }
 
-    /// Changes the status of the selected list item
+    /// Make symlink to script or delete symlink if already linked
     fn toggle_link(&mut self) {
         if let Some(i) = self.file_list.state.selected() {
             let status = &self.file_list.items[i].islinked;
             match status {
-                true => {
+                LinkStatus::LINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
                     match utils::remove_link(lfile) {
@@ -165,7 +150,7 @@ impl App {
                         Err(e) => self.error_message = Some(e),
                     }
                 }
-                false => {
+                LinkStatus::NOTLINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
                     match utils::make_link(self.file_list.items[i].path_buf.clone(), lfile) {
@@ -173,6 +158,7 @@ impl App {
                         Err(e) => self.error_message = Some(e),
                     }
                 }
+                _ => (),
             }
         }
     }
@@ -230,7 +216,6 @@ impl App {
             .iter()
             .enumerate()
             .map(|(_i, file_item)| {
-                // let color = alternate_colors(palette, i);
                 from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
             })
             .collect();
@@ -303,7 +288,7 @@ impl App {
         // let mut l = vec![ldirtxt, sdirtxt, Line::from(st), theme_txt];
         let mut lines = vec![ldirtxt, sdirtxt];
         match item.islinked {
-            true => {
+            LinkStatus::LINKED => {
                 let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
                 s.push_str(" -> ");
                 s.push_str(&script_file);
@@ -313,7 +298,23 @@ impl App {
                     Style::default().bg(palette.success).fg(palette.bg),
                 )]));
             }
-            false => (),
+            LinkStatus::NOTLINKED => (),
+            LinkStatus::UNLINKABLE => {
+                let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
+                if let Some(t) =
+                    filedata::get_actual_link_target_file_name(&item.path_buf, &self.conf)
+                {
+                    s.push_str(" -> ");
+                    s.push_str(&t);
+                } else {
+                    s.push_str(" is a regular file");
+                }
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                lines.push(Line::from(vec![Span::styled(
+                    st,
+                    Style::default().bg(palette.error).fg(palette.bg),
+                )]));
+            }
         };
         let _theme_txt = match self.show_theme {
             false => (),
@@ -328,28 +329,31 @@ impl App {
 // impl From<&FileData> for ListItem<'_> {
 fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
     let symbol = match value.islinked {
-        true => "   ✓ ",
-        false => "   ✗ ",
+        LinkStatus::LINKED => "   ✓ ",
+        LinkStatus::NOTLINKED => "   ☐ ",
+        LinkStatus::UNLINKABLE => "   ✗ ",
     };
     let line = Line::styled(
         format!("{} {}", symbol, value.path_buf.to_str().unwrap()),
-        Style::default().fg(get_item_fg_color(palette, value.islinked)),
+        Style::default().fg(get_item_fg_color(palette, &value.islinked)),
     );
     ListItem::new(line)
 }
 
-fn get_item_fg_color(palette: ThemePalette, islinked: bool) -> ratatui_themes::Color {
+fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_themes::Color {
     match islinked {
-        true => palette.success,
-        false => palette.fg,
+        LinkStatus::LINKED => palette.success,
+        LinkStatus::NOTLINKED => palette.fg,
+        LinkStatus::UNLINKABLE => palette.error,
     }
 }
 
 pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
     for file in fdata {
         let (status_str, origin_str) = match file.islinked {
-            false => ("✗ ".to_string(), "[NO LINK]".to_string()),
-            true => (
+            LinkStatus::UNLINKABLE => ("✗ ".to_string(), "[UNLINKABLE]".to_string()),
+            LinkStatus::NOTLINKED => ("☐ ".to_string(), "[NO LINK]".to_string()),
+            LinkStatus::LINKED => (
                 "✓ ".to_string(),
                 get_tentative_link_file(&file.path_buf, conf)
                     .display()
