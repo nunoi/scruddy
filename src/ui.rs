@@ -144,7 +144,7 @@ impl App {
                 LinkStatus::LINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match filedata::remove_link(lfile) {
+                    match filedata::remove_link(&lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
@@ -152,12 +152,15 @@ impl App {
                 LinkStatus::NOTLINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match filedata::make_link(self.file_list.items[i].path_buf.clone(), lfile) {
+                    match filedata::make_link(&self.file_list.items[i].path_buf, &lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
                 }
-                _ => (),
+                _ => {
+                    self.error_message =
+                        Some("Error: file already exists, cannot create link".to_string())
+                }
             }
         }
     }

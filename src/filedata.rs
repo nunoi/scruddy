@@ -137,7 +137,7 @@ pub fn check_link(script: &PathBuf, conf: &Conf) -> LinkStatus {
     }
 }
 
-pub fn make_link(target: PathBuf, lfile: PathBuf) -> Result<(), String> {
+pub fn make_link(target: &PathBuf, lfile: &PathBuf) -> Result<(), String> {
     let t = target.to_str().unwrap();
     match unix_fs::symlink(t, &lfile) {
         std::result::Result::Ok(_a) => {
@@ -155,7 +155,7 @@ pub fn make_link(target: PathBuf, lfile: PathBuf) -> Result<(), String> {
     }
 }
 
-pub fn remove_link(lfile: PathBuf) -> Result<(), String> {
+pub fn remove_link(lfile: &PathBuf) -> Result<(), String> {
     match fs::remove_file(&lfile) {
         std::result::Result::Ok(_a) => {
             debug!("Removed symbolic link: {}", lfile.display().to_string());
