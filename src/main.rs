@@ -5,12 +5,14 @@ use crate::conf::AppConf;
 
 pub mod conf;
 pub mod filedata;
-pub mod message;
 pub mod ui;
-pub mod utils;
 
 #[derive(Parser, Default, Debug)]
-#[command(author = "egsoft", version, about = "A scruffy script buddy")]
+#[command(
+    author = "egsoft",
+    version,
+    about = "A friendly scruffy script linking buddy"
+)]
 pub struct Arguments {
     #[arg(short, long)]
     /// Print basic summary without launching the text interface
@@ -23,23 +25,16 @@ pub struct Arguments {
 fn main() {
     let args = Arguments::parse();
 
-    let verbose_level = 3; // Typically retrieved from argument parsers like `clap`
-    let be_quiet = false;
-
-    stderrlog::new()
-        .module(module_path!())
-        .quiet(be_quiet)
-        .verbosity(verbose_level)
-        .init()
-        .unwrap();
+    // Logs are only available in debug versions (configured in Cargo.toml)
+    env_logger::init();
 
     let mut configuration: AppConf = AppConf::new();
     configuration.load_conf(None);
     let conf = configuration.get_conf();
-    let fdata = filedata::load_files(&conf);
 
     if args.print {
-        filedata::pretty_print(fdata);
+        let fdata = filedata::get_file_list(&conf);
+        ui::pretty_print(&conf, fdata);
         exit(0);
     }
     if args.info {

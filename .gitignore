@@ -30,3 +30,6 @@ target
 log.txt
 *.code-workspace
 *.log
+**/*.bak
+.vscode
+.idea

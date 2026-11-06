@@ -1,150 +1,63 @@
 use std::fs;
-use std::{cmp::Ordering, collections::BTreeMap, path::PathBuf};
+use std::os::unix::fs as unix_fs;
+use std::path::Path;
+use std::path::PathBuf;
 
 use is_executable::IsExecutable;
 use log::debug;
+use log::error;
+use log::trace;
 use walkdir::WalkDir;
 
 use crate::conf::Conf;
-use crate::utils::LinkStatus::{self, *};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
 pub struct FileData {
     pub filename: String,
     pub parent: String,
-    pub lnkparent: String,
     pub path_buf: PathBuf,
-    pub is_dir: bool,
-    pub in_scripts: bool,
-    pub in_links: bool,
-    pub link: String,
-    pub status: LinkStatus,
+    pub islinked: LinkStatus,
 }
 
-impl Ord for FileData {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.parent
-            .cmp(&other.parent)
-            .then(self.filename.cmp(&other.filename))
-    }
+#[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
+pub enum LinkStatus {
+    LINKED,
+    NOTLINKED,
+    UNLINKABLE,
 }
 
-impl PartialOrd for FileData {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl PartialEq for FileData {
-    fn eq(&self, other: &Self) -> bool {
-        self.filename == other.filename
-    }
-}
-
-impl Eq for FileData {}
-
-pub fn load_files(conf: &Conf) -> BTreeMap<String, FileData> {
-    let mut fdata = BTreeMap::new();
-    // let mut last_path = "".to_string();
-    for file in WalkDir::new(&conf.dscripts)
-        .sort_by_file_name()
-        .min_depth(conf.min_depth)
+pub fn get_file_list(conf: &Conf) -> Vec<FileData> {
+    let mut fdata = Vec::new();
+    let file_list: Vec<walkdir::DirEntry> = WalkDir::new(&conf.dscripts)
         .max_depth(conf.max_depth)
         .into_iter()
         .filter_map(|file| file.ok())
-    {
+        .filter(|file| file.path().is_executable())
+        .collect();
+    for file in file_list {
         let p = PathBuf::from(file.path());
-        if !p.is_executable() {
-            continue;
-        }
+        trace!("get_file_list >> file: {}", p.display());
         if !is_ignored(&p.to_str().unwrap(), &conf.ignore) {
-            let fname = p.file_name().unwrap().to_str().unwrap().to_string();
-            let fpath = p.parent().unwrap().to_str().unwrap().to_string();
+            let fname = p.file_name().unwrap().display().to_string();
+            let fpath = p.parent().unwrap().display().to_string();
             let fd = FileData {
                 filename: fname.clone(),
-                parent: fpath.clone(),
-                lnkparent: "".to_string(),
+                parent: fpath,
                 path_buf: p.clone(),
-                is_dir: false,
-                in_links: false,
-                in_scripts: true,
-                link: "".to_string(),
-                status: ValidNoLink,
+                islinked: check_link(&p, conf),
             };
-            fdata.insert(fname.clone(), fd);
-        }
-    }
-    let paths = std::fs::read_dir(&conf.dlinks).unwrap();
-    for p in paths {
-        debug!("p: {:?}", p);
-        if let Ok(filepath) = p {
-            debug!("filepath: {:?}", filepath.file_name());
-            let fname: String = filepath.file_name().display().to_string();
-            if let Some(script) = fdata.get_mut(&fname) {
-                if script.filename == fname {
-                    debug!(
-                        "Found file with same name in {}: {}",
-                        script.filename, fname
-                    );
-                    debug!("filepath.path: {:?}", filepath.path());
-                    script.in_links = true;
-                    script.lnkparent = filepath.path().parent().unwrap().display().to_string();
-                    match fs::read_link(filepath.path()) {
-                        Ok(r) => {
-                            script.link = r.display().to_string();
-                            if r.display().to_string() == script.path_buf.display().to_string() {
-                                script.status = LinkStatus::ValidLink;
-                            } else {
-                                script.status = LinkStatus::EInvalidLink;
-                            }
-                        }
-                        Err(_e) => {
-                            if filepath.path().is_file() {
-                                script.status = LinkStatus::EInvalidFile;
-                            } else if !filepath.path().exists() {
-                                script.status = LinkStatus::ValidNoLink;
-                            } else {
-                                script.status = LinkStatus::Error;
-                            }
-                        }
-                    };
-                }
-            } else {
-                let mut fdlink = FileData {
-                    filename: fname.clone(),
-                    parent: "".to_string(),
-                    lnkparent: filepath.path().parent().unwrap().display().to_string(),
-                    path_buf: filepath.path(),
-                    is_dir: false,
-                    in_links: true,
-                    in_scripts: false,
-                    link: "".to_string(),
-                    status: ENoFile,
-                };
-                debug!("filepath: {:?}", filepath);
-                match fs::read_link(filepath.path()) {
-                    Ok(r) => {
-                        debug!("read link: {:?}", r);
-                        fdlink.in_links = true;
-                        fdlink.link = r.display().to_string();
-                        fdlink.status = LinkStatus::ENoFile;
-                    }
-                    Err(_e) => {
-                        debug!("read link error: {:?}", _e);
-                        if filepath.path().is_file() {
-                            fdlink.status = LinkStatus::ENoFile;
-                        } else if !filepath.path().exists() {
-                            fdlink.status = LinkStatus::ENoFile;
-                        } else {
-                            fdlink.status = LinkStatus::Error;
-                        }
-                    }
-                };
-                fdata.insert(format!("links_{}", fname), fdlink);
-            }
+            fdata.push(fd);
         }
     }
 
+    fdata.sort_by(|a, b| {
+        let depth_a = a.path_buf.components().count();
+        let depth_b = b.path_buf.components().count();
+
+        // 1. Compare by depth
+        // 2. If depths are equal, fall back to comparing the entire path/name
+        depth_a.cmp(&depth_b).then_with(|| a.cmp(b))
+    });
     fdata
 }
 
@@ -157,152 +70,161 @@ fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
     false
 }
 
-pub fn pretty_print(fdata: BTreeMap<String, FileData>) {
-    for (_fname, file) in fdata {
-        let mut status_str = "".to_string();
-        let mut symbol_str = " -> ".to_string();
-        let mut origin_str = "".to_string();
-        let mut target_str = "".to_string();
-        if !file.path_buf.is_dir() {
-            // let lnk = utils::get_link(&file.path_buf, &dest);
-            // println!("{:?}", lnk);
-            match file.status {
-                ValidLink => {
-                    status_str = "✓ ".to_string();
-                    origin_str = file.filename;
-                    target_str = file.link;
-                }
-                EInvalidLink => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename.clone();
-                    target_str = format!("{} [EXISTING LINK] ", file.link);
-                }
-                EInvalidFile => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename;
-                    target_str = "[EXISTING FILE]".to_string();
-                    symbol_str = "  ".to_string();
-                }
-                ValidNoLink => {
-                    status_str = "[NO LINK]".to_string();
-                    origin_str = "".to_string();
-                    target_str = file.path_buf.display().to_string();
-                }
-                ENoFile => {
-                    status_str = "✗ ".to_string();
-                    origin_str = file.filename;
-                    symbol_str = "  ".to_string();
-                    target_str = "[NO FILE]".to_string();
-                }
-                Error => {
-                    status_str = "✗ ".to_string();
-                    origin_str = "[ERROR]".to_string();
-                    target_str = file.path_buf.display().to_string();
-                }
-            };
+pub fn get_tentative_link_file(script: &PathBuf, conf: &Conf) -> PathBuf {
+    let sname = script.file_name().unwrap().display().to_string();
+    Path::new(&conf.dlinks).join(&sname)
+}
+
+pub fn get_actual_link_file(script: &PathBuf, conf: &Conf) -> Option<PathBuf> {
+    let l = get_tentative_link_file(script, conf);
+    match l.exists() {
+        true => Some(l),
+        false => None,
+    }
+}
+
+pub fn get_actual_link_file_name(script: &PathBuf, conf: &Conf) -> String {
+    match get_actual_link_file(script, conf) {
+        Some(f) => f.display().to_string(),
+        None => "".to_string(),
+    }
+}
+
+pub fn get_actual_link_target_file_name(script: &PathBuf, conf: &Conf) -> Option<String> {
+    if let Some(lnk) = get_actual_link_file(script, conf) {
+        match fs::read_link(lnk) {
+            Ok(lt) => Some(lt.display().to_string()),
+            Err(_e) => None,
         }
-        let txt = status_str + &origin_str + &symbol_str + &target_str;
-        println!("{}", txt);
+    } else {
+        None
+    }
+}
+
+pub fn check_link(script: &PathBuf, conf: &Conf) -> LinkStatus {
+    let link_file = get_tentative_link_file(script, conf);
+    debug!(
+        "check_link >> checking for link with filename: {:?}",
+        link_file
+    );
+    match fs::read_link(&link_file) {
+        Ok(l) => {
+            if l == *script {
+                debug!(
+                    "check_link >> script file {:?} has a link with matching target",
+                    &script
+                );
+                return LinkStatus::LINKED;
+            } else {
+                debug!(
+                    "check_link >> error script file {:?} has a link with different target",
+                    &script
+                );
+                return LinkStatus::UNLINKABLE;
+            }
+        }
+        Err(e) => {
+            debug!(
+                "check_link >> error reading symlink '{}' : {}",
+                link_file.display().to_string(),
+                e.to_string()
+            );
+            match e.raw_os_error() {
+                Some(2) => LinkStatus::NOTLINKED, // file does not exist
+                _ => LinkStatus::UNLINKABLE,      // file exists but not symlink
+            }
+        }
+    }
+}
+
+pub fn make_link(target: &PathBuf, lfile: &PathBuf) -> Result<(), String> {
+    let t = target.to_str().unwrap();
+    match unix_fs::symlink(t, &lfile) {
+        std::result::Result::Ok(_a) => {
+            debug!(
+                "Created symbolic link: {} -> {}",
+                lfile.display().to_string(),
+                t
+            );
+            Ok(())
+        }
+        Err(e) => {
+            error!("{}", e.to_string());
+            return Err(e.to_string());
+        }
+    }
+}
+
+pub fn remove_link(lfile: &PathBuf) -> Result<(), String> {
+    match fs::remove_file(&lfile) {
+        std::result::Result::Ok(_a) => {
+            debug!("Removed symbolic link: {}", lfile.display().to_string());
+            Ok(())
+        }
+        Err(e) => {
+            error!("{}", e.to_string());
+            return Err(e.to_string());
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conf;
+
+    fn setup() -> Vec<String> {
+        let ignore = vec![
+            "classdojo/".to_string(),
+            "legacy/".to_string(),
+            "samba/".to_string(),
+        ];
+        ignore
+    }
 
     #[test]
     fn test_ignore() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let ignore = setup();
         assert_eq!(
             true,
-            is_ignored(&"/src/legacy/tvtime.sh".to_string(), &conf.ignore)
+            is_ignored(&"/src/legacy/tvtime.sh".to_string(), &ignore)
         );
         assert_eq!(
             true,
-            is_ignored(&"/src/samba/README.md".to_string(), &conf.ignore)
+            is_ignored(&"/src/samba/README.md".to_string(), &ignore)
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/legacy/irexec.sh".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/samba/README.md".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }
 
     #[test]
     fn test_ignore_should_be_false() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
-        assert_eq!(
-            false,
-            is_ignored(&"/src/legacy.sh".to_string(), &conf.ignore)
-        );
-        assert_eq!(false, is_ignored(&"/src/samba".to_string(), &conf.ignore));
+        let ignore = setup();
+        assert_eq!(false, is_ignored(&"/src/legacy.sh".to_string(), &ignore));
+        assert_eq!(false, is_ignored(&"/src/samba".to_string(), &ignore));
     }
 
     #[test]
     fn test_ignore_file() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/", 
-           "legacy/", 
-           "konsole/layouts/", 
-           "samba/", 
-           "alacritty.sh" 
-]
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let mut ignore = setup();
+        ignore.push("konsole/layouts/".to_string());
+        ignore.push("alacritty".to_string());
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty.sh".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }
@@ -310,32 +232,21 @@ ignore = [ "classdojo/",
     #[test]
     #[ignore = "not working yet"]
     fn test_ignore_file_not_directory() {
-        let s = r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user//tmp/scruddy"
-min_depth = "1"
-max_depth = "2"
-ignore = [ "classdojo/", "legacy/", "konsole/layouts/", "samba/", "alacritty" ]
-
-                "#;
-
-        let mut appconf = conf::AppConf::new();
-        appconf.load_conf(Some(s));
-        let conf = appconf.get_conf();
+        let mut ignore = setup();
+        ignore.push("konsole/layouts/".to_string());
+        ignore.push("alacritty".to_string());
         assert_eq!(
             false,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty/somescript".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
         assert_eq!(
             true,
             is_ignored(
                 &"/home/user/src/bash-scripts/src/alacritty/alacritty".to_string(),
-                &conf.ignore
+                &ignore
             )
         );
     }

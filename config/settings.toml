@@ -2,7 +2,6 @@ title = "scruddy configuration file"
 theme = "CatppuccinMocha"
 dlinks = "/home/nuno/tmp/scruddy"
 dscripts = "/home/nuno/src/bash-scripts/src"
-min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
            "legacy/",

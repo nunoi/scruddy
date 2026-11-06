@@ -1,6 +1,11 @@
-use std::{fs, path::PathBuf, process::exit};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::exit,
+};
 
 use config::{Config, File, FileFormat};
+use log::debug;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -9,9 +14,11 @@ pub struct Conf {
     pub dscripts: String,
     // directory where links are located
     pub dlinks: String,
+    // theme
     pub theme: String,
-    pub min_depth: usize,
+    // maximum depth to follow subdirs - using 1 will not enter subdirs
     pub max_depth: usize,
+    // list of directories to ignore
     pub ignore: Vec<String>,
 }
 
@@ -28,7 +35,6 @@ impl AppConf {
                 dscripts: String::from("/home/user/scripts_dir"),
                 dlinks: String::from("/home/user/bin"),
                 theme: String::from("CatppuccinMocha"),
-                min_depth: 1,
                 max_depth: 2,
                 ignore: [].to_vec(),
             },
@@ -44,22 +50,11 @@ impl AppConf {
         if let Some(s) = cfg_str {
             config_str = s.to_string();
         } else {
-            // println!("Loading config file: {:?}", self.config_file);
+            debug!("Loading config file: {:?}", self.config_file);
             config_str = match fs::read_to_string(&self.config_file) {
                 Ok(s) => s,
                 Err(_e) => {
-                    let toml = toml::to_string(&self.conf);
-                    match toml {
-                        Ok(s) => s,
-                        Err(ee) => panic!("ERROR: {}", ee),
-                    };
-                    println!(
-                        "Error: configuration file {:?} not found.",
-                        &self.config_file
-                    );
-                    println!("\nPlease create it with the following format:");
-                    self.pretty_print();
-                    println!("\nExiting program due to lack of configuration file.");
+                    self.print_sample_config();
                     exit(0);
                 }
             };
@@ -76,11 +71,41 @@ impl AppConf {
         };
 
         self.conf = match cfg.try_deserialize::<Conf>() {
-            Ok(res) => res,
+            Ok(mut res) => {
+                res.dlinks = Self::canonicalize(&res.dlinks);
+                res.dscripts = Self::canonicalize(&res.dscripts);
+                res
+            }
             Err(e) => {
                 panic!("ERROR: {}", e);
             }
         };
+    }
+
+    fn canonicalize(f: &String) -> String {
+        match Path::new(f).canonicalize() {
+            Ok(p) => p.display().to_string(),
+            Err(e) => panic!("Error reading '{}'\n{}", f, e.to_string()),
+        }
+    }
+
+    fn print_sample_config(&self) {
+        let toml = toml::to_string(&self.conf);
+        match toml {
+            Ok(s) => s,
+            Err(ee) => panic!("ERROR: {}", ee),
+        };
+        println!(
+            "Error: configuration file {:?} not found.",
+            &self.config_file
+        );
+        println!("\nPlease create it with the following format:");
+        // print self default config
+        let toml = toml::to_string_pretty(&self.conf).unwrap();
+        println!("\n##### start example config\n");
+        println!("{}", toml);
+        println!("##### end example config");
+        println!("\nExiting program due to lack of configuration file.");
     }
 
     pub fn get_config_filename() -> PathBuf {
@@ -95,23 +120,11 @@ impl AppConf {
             None => panic!("Configuration path not found"),
         };
         path.push("scruddy");
-        // match std::fs::create_dir_all(&path) {
-        //     Ok(_a) => (),
-        //     Err(e) => panic!("ERROR: {}", e),
-        // }
-        // Ok(path)
         path
     }
 
     pub fn get_conf(&self) -> Conf {
         self.conf.clone()
-    }
-
-    pub fn pretty_print(&self) {
-        let toml = toml::to_string_pretty(&self.conf).unwrap();
-        println!("\n##### start example config\n");
-        println!("{}", toml);
-        println!("##### end example config");
     }
 }
 
@@ -129,7 +142,6 @@ title = "scruddy configuration file"
 theme = "CatppuccinMocha"
 dscripts = "/home/user/src/bash-scripts/src"
 dlinks = "/home/user/bin"
-min_depth = "1"
 max_depth = "2"
 ignore = [ "classdojo/",
            "legacy/",
