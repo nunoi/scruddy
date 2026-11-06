@@ -5,9 +5,7 @@ use crate::conf::AppConf;
 
 pub mod conf;
 pub mod filedata;
-pub mod message;
 pub mod ui;
-pub mod utils;
 
 #[derive(Parser, Default, Debug)]
 #[command(

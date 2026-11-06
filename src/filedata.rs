@@ -1,9 +1,11 @@
 use std::fs;
+use std::os::unix::fs as unix_fs;
 use std::path::Path;
 use std::path::PathBuf;
 
 use is_executable::IsExecutable;
 use log::debug;
+use log::error;
 use log::trace;
 use walkdir::WalkDir;
 
@@ -131,6 +133,37 @@ pub fn check_link(script: &PathBuf, conf: &Conf) -> LinkStatus {
                 Some(2) => LinkStatus::NOTLINKED, // file does not exist
                 _ => LinkStatus::UNLINKABLE,      // file exists but not symlink
             }
+        }
+    }
+}
+
+pub fn make_link(target: PathBuf, lfile: PathBuf) -> Result<(), String> {
+    let t = target.to_str().unwrap();
+    match unix_fs::symlink(t, &lfile) {
+        std::result::Result::Ok(_a) => {
+            debug!(
+                "Created symbolic link: {} -> {}",
+                lfile.display().to_string(),
+                t
+            );
+            Ok(())
+        }
+        Err(e) => {
+            error!("{}", e.to_string());
+            return Err(e.to_string());
+        }
+    }
+}
+
+pub fn remove_link(lfile: PathBuf) -> Result<(), String> {
+    match fs::remove_file(&lfile) {
+        std::result::Result::Ok(_a) => {
+            debug!("Removed symbolic link: {}", lfile.display().to_string());
+            Ok(())
+        }
+        Err(e) => {
+            error!("{}", e.to_string());
+            return Err(e.to_string());
         }
     }
 }

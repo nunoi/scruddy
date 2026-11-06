@@ -17,7 +17,6 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::filedata::{self, FileData, LinkStatus, get_tentative_link_file};
-use crate::utils;
 
 pub struct App {
     conf: Conf,
@@ -145,7 +144,7 @@ impl App {
                 LinkStatus::LINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match utils::remove_link(lfile) {
+                    match filedata::remove_link(lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
@@ -153,7 +152,7 @@ impl App {
                 LinkStatus::NOTLINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match utils::make_link(self.file_list.items[i].path_buf.clone(), lfile) {
+                    match filedata::make_link(self.file_list.items[i].path_buf.clone(), lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
@@ -298,7 +297,6 @@ impl App {
                     Style::default().bg(palette.success).fg(palette.bg),
                 )]));
             }
-            LinkStatus::NOTLINKED => (),
             LinkStatus::UNLINKABLE => {
                 let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
                 if let Some(t) =
@@ -315,6 +313,7 @@ impl App {
                     Style::default().bg(palette.error).fg(palette.bg),
                 )]));
             }
+            LinkStatus::NOTLINKED => (),
         };
         let _theme_txt = match self.show_theme {
             false => (),
