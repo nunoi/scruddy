@@ -27,8 +27,6 @@ theme = "CatppuccinMocha"
 dlinks = "/home/user/bin/"
 # directory where scripts are located (subdirs are used by scruddy)
 dscripts = "/home/user/src/bash-scripts/src"
-# minimum depth to read scripts dir
-min_depth = "1"
 # maximum depth to read scripts dir
 max_depth = "2"
 # ignore list - use only directory names
@@ -49,6 +47,8 @@ link to
 * Errors will be triggered in the following situations
     + Wrong or not enough permissions
     + A file (or link) with the same name already exists in links directory
+    + If there are files with same name in distinct subdirectories, only one
+    them is allowed to be linked since the links directory has no subdirectories
 * If an existing link with different name already links to a script it is
 ignored and the user can create another link to same script
 
