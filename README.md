@@ -4,7 +4,7 @@ Script Buddy - Friendly script linking tool
 ## Description
 This is a tool with text interactive interface. Its purpose is to 
 aid you linking scripts from a "bin" directory which holds 
-the links to scripts which you want to have as available in your path.
+the links to scripts which you want to have available in your path.
 
 It presents you with a list of executable files from your "scripts" directory,
 shows which ones are already linked and allows you to automatically create
@@ -49,6 +49,6 @@ link to
     + A file (or link) with the same name already exists in links directory
     + If there are files with same name in distinct subdirectories, only one
     them is allowed to be linked since the links directory has no subdirectories
-* If an existing link with different name already links to a script it is
+* If a script is linked to by a link with a different name it will be
 ignored and the user can create another link to same script
 
