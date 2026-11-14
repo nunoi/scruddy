@@ -291,28 +291,20 @@ impl App {
         }
         debug!("get_info >> item: {:?}", item);
         let mut lines = vec![ldirtxt, sdirtxt];
-        match item.islinked {
+        let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
+        let (txt, color) = match item.islinked {
             LinkStatus::LINKED => {
-                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
                 s.push_str(" -> ");
                 s.push_str(&script_file);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
-                lines.push(Line::from(vec![Span::styled(
-                    st,
-                    Style::default().bg(palette.success).fg(palette.bg),
-                )]));
+                (st, palette.success)
             }
             LinkStatus::ERRFILE => {
-                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
                 s.push_str(" is a regular file");
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
-                lines.push(Line::from(vec![Span::styled(
-                    st,
-                    Style::default().bg(palette.error).fg(palette.bg),
-                )]));
+                (st, palette.error)
             }
             LinkStatus::ERRLINK => {
-                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
                 let t = self
                     .fengine
                     .get_actual_link_target_file_name(&item.path_buf)
@@ -320,13 +312,14 @@ impl App {
                 s.push_str(" -> ");
                 s.push_str(&t);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
-                lines.push(Line::from(vec![Span::styled(
-                    st,
-                    Style::default().bg(palette.error).fg(palette.bg),
-                )]));
+                (st, palette.error)
             }
-            LinkStatus::NOTLINKED => (),
+            LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
         };
+        lines.push(Line::from(vec![Span::styled(
+            txt,
+            Style::default().bg(color).fg(palette.bg),
+        )]));
         let _theme_txt = match self.show_theme {
             false => (),
             true => lines.push(Line::from(
