@@ -16,10 +16,11 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
-use crate::filedata::{self, FileData, LinkStatus, get_tentative_link_file};
+use crate::fileengine::{FileData, FileEngine, LinkStatus};
 
 pub struct App {
     conf: Conf,
+    fengine: FileEngine,
     should_exit: bool,
     show_theme: bool,
     error_message: Option<String>,
@@ -36,7 +37,7 @@ struct FileList {
 impl App {
     pub fn new(conf: Conf) -> App {
         let tname = conf.theme.clone();
-        let fdlist: Vec<FileData> = filedata::get_file_list(&conf);
+        let feng = FileEngine::new(conf.clone());
         Self {
             conf,
             should_exit: false,
@@ -45,9 +46,10 @@ impl App {
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             palette: Theme::new(tname.parse::<ThemeName>().unwrap()).palette(),
             file_list: FileList {
-                items: fdlist,
+                items: feng.get_file_list(),
                 state: ListState::default().with_selected(Some(0)),
             },
+            fengine: feng,
         }
     }
 
@@ -61,7 +63,8 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            self.file_list.items = filedata::get_file_list(&self.conf);
+            self.fengine.get_file_list();
+            self.file_list.items = self.fengine.get_file_list();
         }
         Ok(())
     }
@@ -144,7 +147,7 @@ impl App {
                 LinkStatus::LINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match filedata::remove_link(&lfile) {
+                    match FileEngine::remove_link(&lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
@@ -152,7 +155,7 @@ impl App {
                 LinkStatus::NOTLINKED => {
                     let lfile =
                         Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
-                    match filedata::make_link(&self.file_list.items[i].path_buf, &lfile) {
+                    match FileEngine::make_link(&self.file_list.items[i].path_buf, &lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
                     }
@@ -282,16 +285,15 @@ impl App {
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        let tmp = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
+        let tmp = self.fengine.get_actual_link_file_name(&item.path_buf);
         if !tmp.is_empty() {
             ldirtxt.push_span(tmp);
         }
         debug!("get_info >> item: {:?}", item);
-        // let mut l = vec![ldirtxt, sdirtxt, Line::from(st), theme_txt];
         let mut lines = vec![ldirtxt, sdirtxt];
         match item.islinked {
             LinkStatus::LINKED => {
-                let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
+                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
                 s.push_str(" -> ");
                 s.push_str(&script_file);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
@@ -300,16 +302,23 @@ impl App {
                     Style::default().bg(palette.success).fg(palette.bg),
                 )]));
             }
-            LinkStatus::UNLINKABLE => {
-                let mut s = filedata::get_actual_link_file_name(&item.path_buf, &self.conf);
-                if let Some(t) =
-                    filedata::get_actual_link_target_file_name(&item.path_buf, &self.conf)
-                {
-                    s.push_str(" -> ");
-                    s.push_str(&t);
-                } else {
-                    s.push_str(" is a regular file");
-                }
+            LinkStatus::ERRFILE => {
+                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
+                s.push_str(" is a regular file");
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                lines.push(Line::from(vec![Span::styled(
+                    st,
+                    Style::default().bg(palette.error).fg(palette.bg),
+                )]));
+            }
+            LinkStatus::ERRLINK => {
+                let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
+                let t = self
+                    .fengine
+                    .get_actual_link_target_file_name(&item.path_buf)
+                    .unwrap();
+                s.push_str(" -> ");
+                s.push_str(&t);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 lines.push(Line::from(vec![Span::styled(
                     st,
@@ -333,7 +342,7 @@ fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> 
     let symbol = match value.islinked {
         LinkStatus::LINKED => "   ✓ ",
         LinkStatus::NOTLINKED => "   ☐ ",
-        LinkStatus::UNLINKABLE => "   ✗ ",
+        _ => "   ✗ ",
     };
     let line = Line::styled(
         format!("{} {}", symbol, value.path_buf.to_str().unwrap()),
@@ -346,18 +355,20 @@ fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_th
     match islinked {
         LinkStatus::LINKED => palette.success,
         LinkStatus::NOTLINKED => palette.fg,
-        LinkStatus::UNLINKABLE => palette.error,
+        _ => palette.error,
     }
 }
 
-pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
-    for file in fdata {
+pub fn pretty_print(feng: FileEngine) {
+    for file in feng.get_file_list() {
         let (status_str, origin_str) = match file.islinked {
-            LinkStatus::UNLINKABLE => ("✗ ".to_string(), "[UNLINKABLE]".to_string()),
+            LinkStatus::ERRFILE | LinkStatus::ERRLINK => {
+                ("✗ ".to_string(), "[UNLINKABLE]".to_string())
+            }
             LinkStatus::NOTLINKED => ("☐ ".to_string(), "[NO LINK]".to_string()),
             LinkStatus::LINKED => (
                 "✓ ".to_string(),
-                get_tentative_link_file(&file.path_buf, conf)
+                feng.get_tentative_link_file(&file.path_buf)
                     .display()
                     .to_string(),
             ),
@@ -365,7 +376,7 @@ pub fn pretty_print(conf: &Conf, fdata: Vec<FileData>) {
         let symbol_str = " -> ".to_string();
         let target_str = file.path_buf.display().to_string();
         let mut txt = status_str + &origin_str + &symbol_str + &target_str;
-        txt = truncate_paths(&conf.dscripts, &conf.dlinks, txt);
+        txt = truncate_paths(&feng.conf.dscripts, &feng.conf.dlinks, txt);
         println!("{}", txt);
     }
 }

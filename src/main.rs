@@ -4,7 +4,7 @@ use std::{env, process::exit};
 use crate::conf::AppConf;
 
 pub mod conf;
-pub mod filedata;
+pub mod fileengine;
 pub mod ui;
 
 #[derive(Parser, Default, Debug)]
@@ -33,8 +33,8 @@ fn main() {
     let conf = configuration.get_conf();
 
     if args.print {
-        let fdata = filedata::get_file_list(&conf);
-        ui::pretty_print(&conf, fdata);
+        let fengine = fileengine::FileEngine::new(conf.clone());
+        ui::pretty_print(fengine);
         exit(0);
     }
     if args.info {
