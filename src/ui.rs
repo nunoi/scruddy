@@ -338,7 +338,7 @@ fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> 
         _ => "   ✗ ",
     };
     let line = Line::styled(
-        format!("{} {}", symbol, value.path_buf.to_str().unwrap()),
+        format!("{} {}", symbol, value.path_buf.display().to_string()),
         Style::default().fg(get_item_fg_color(palette, &value.islinked)),
     );
     ListItem::new(line)
