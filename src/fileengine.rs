@@ -38,7 +38,7 @@ impl FileEngine {
 
     pub fn get_file_list(self: &Self) -> Vec<FileData> {
         debug!("get_file_list >> getting file list");
-        let mut fdata = Vec::new();
+        let mut fdata = Vec::with_capacity(64);
         let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.dscripts)
             .max_depth(self.conf.max_depth)
             .into_iter()
@@ -48,6 +48,7 @@ impl FileEngine {
         for file in flist {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
+            trace!("get_file_list >> vec size: {}", fdata.capacity());
             if !FileEngine::is_ignored(&p.to_str().unwrap(), &self.conf.ignore) {
                 let fname = p.file_name().unwrap().display().to_string();
                 let fpath = p.parent().unwrap().display().to_string();

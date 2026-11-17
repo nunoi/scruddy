@@ -1,5 +1,5 @@
 use crossterm::terminal;
-use log::debug;
+use log::{debug, trace};
 use std::error::Error;
 use std::path::Path;
 
@@ -46,7 +46,7 @@ impl App {
             theme: Theme::new(tname.parse::<ThemeName>().unwrap()),
             palette: Theme::new(tname.parse::<ThemeName>().unwrap()).palette(),
             file_list: FileList {
-                items: feng.get_file_list(),
+                items: Vec::new(),
                 state: ListState::default().with_selected(Some(0)),
             },
             fengine: feng,
@@ -55,6 +55,7 @@ impl App {
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
         while !self.should_exit {
+            self.file_list.items = self.fengine.get_file_list();
             terminal.draw(|frame| {
                 let background = Block::default().style(Style::default().bg(self.palette.bg));
                 frame.render_widget(background, frame.area());
@@ -63,8 +64,6 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            self.fengine.get_file_list();
-            self.file_list.items = self.fengine.get_file_list();
         }
         Ok(())
     }
