@@ -73,12 +73,12 @@ impl FileEngine {
         fdata
     }
 
-    pub fn get_tentative_link_file(self: &Self, script: &PathBuf) -> PathBuf {
+    fn get_tentative_link_file(self: &Self, script: &PathBuf) -> PathBuf {
         let sname = script.file_name().unwrap().display().to_string();
         Path::new(&self.conf.dlinks).join(&sname)
     }
 
-    pub fn get_actual_link_file(self: &Self, script: &PathBuf) -> Option<PathBuf> {
+    fn get_actual_link_file(self: &Self, script: &PathBuf) -> Option<PathBuf> {
         let l = self.get_tentative_link_file(script);
         match l.exists() {
             true => Some(l),

@@ -1,5 +1,5 @@
 use crossterm::terminal;
-use log::{debug, trace};
+use log::debug;
 use std::error::Error;
 use std::path::Path;
 
@@ -360,9 +360,7 @@ pub fn pretty_print(feng: FileEngine) {
             LinkStatus::NOTLINKED => ("☐ ".to_string(), "[NO LINK]".to_string()),
             LinkStatus::LINKED => (
                 "✓ ".to_string(),
-                feng.get_tentative_link_file(&file.path_buf)
-                    .display()
-                    .to_string(),
+                feng.get_actual_link_file_name(&file.path_buf),
             ),
         };
         let symbol_str = " -> ".to_string();
