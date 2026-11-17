@@ -48,7 +48,6 @@ impl FileEngine {
         for file in flist {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
-            trace!("get_file_list >> vec size: {}", fdata.capacity());
             if !FileEngine::is_ignored(&p.to_str().unwrap(), &self.conf.ignore) {
                 let fname = p.file_name().unwrap().display().to_string();
                 let fpath = p.parent().unwrap().display().to_string();

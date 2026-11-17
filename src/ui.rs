@@ -1,5 +1,5 @@
 use crossterm::terminal;
-use log::debug;
+use log::{debug, error, trace};
 use std::error::Error;
 use std::path::Path;
 
@@ -17,6 +17,9 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::Conf;
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
+
+const MINCOLS: u16 = 70;
+const MINROWS: u16 = 12;
 
 pub struct App {
     conf: Conf,
@@ -54,9 +57,11 @@ impl App {
     }
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
+        self.check_minimum_size();
         while !self.should_exit {
             self.file_list.items = self.fengine.get_file_list();
             terminal.draw(|frame| {
+                trace!("> should_exit: {:?}", self.should_exit);
                 let background = Block::default().style(Style::default().bg(self.palette.bg));
                 frame.render_widget(background, frame.area());
                 frame.render_widget(&mut self, frame.area())
@@ -64,6 +69,8 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
+            self.check_minimum_size();
+            trace!(">> should_exit: {:?}", self.should_exit);
         }
         Ok(())
     }
@@ -259,7 +266,7 @@ impl App {
                 info
             }
         };
-        debug!("Text: {:?}", text);
+        // debug!("Text: {:?}", text);
 
         // We show the list item's info under the list in this paragraph
         let block = Block::new()
@@ -326,6 +333,20 @@ impl App {
             )),
         };
         lines
+    }
+
+    fn check_minimum_size(&mut self) {
+        let mut abort: bool = false;
+        if let Ok((columns, rows)) = terminal::size() {
+            trace!("Terminal size is: {}x{}", columns, rows);
+            if columns < MINCOLS || rows < MINROWS {
+                abort = true;
+            }
+        }
+        if abort {
+            error!("Terminal should be at least {}x{}", MINCOLS, MINROWS);
+            self.should_exit = true;
+        }
     }
 }
 
