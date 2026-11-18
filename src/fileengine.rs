@@ -33,10 +33,10 @@ pub enum LinkStatus {
 
 impl FileEngine {
     pub fn new(conf: Conf) -> Self {
-        Self { conf: conf }
+        Self { conf }
     }
 
-    pub fn get_file_list(self: &Self) -> Vec<FileData> {
+    pub fn get_file_list(&self) -> Vec<FileData> {
         debug!("get_file_list >> getting file list");
         let mut fdata = Vec::with_capacity(64);
         let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.dscripts)
@@ -48,7 +48,7 @@ impl FileEngine {
         for file in flist {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
-            if !FileEngine::is_ignored(&p.to_str().unwrap(), &self.conf.ignore) {
+            if !FileEngine::is_ignored(p.to_str().unwrap(), &self.conf.ignore) {
                 let fname = p.file_name().unwrap().display().to_string();
                 let fpath = p.parent().unwrap().display().to_string();
                 let fd = FileData {
@@ -72,12 +72,12 @@ impl FileEngine {
         fdata
     }
 
-    fn get_tentative_link_file(self: &Self, script: &PathBuf) -> PathBuf {
+    fn get_tentative_link_file(&self, script: &Path) -> PathBuf {
         let sname = script.file_name().unwrap().display().to_string();
         Path::new(&self.conf.dlinks).join(&sname)
     }
 
-    fn get_actual_link_file(self: &Self, script: &PathBuf) -> Option<PathBuf> {
+    fn get_actual_link_file(&self, script: &Path) -> Option<PathBuf> {
         let l = self.get_tentative_link_file(script);
         match l.exists() {
             true => Some(l),
@@ -85,14 +85,14 @@ impl FileEngine {
         }
     }
 
-    pub fn get_actual_link_file_name(self: &Self, script: &PathBuf) -> String {
+    pub fn get_actual_link_file_name(&self, script: &Path) -> String {
         match self.get_actual_link_file(script) {
             Some(f) => f.display().to_string(),
             None => "".to_string(),
         }
     }
 
-    pub fn get_actual_link_target_file_name(self: &Self, script: &PathBuf) -> Option<String> {
+    pub fn get_actual_link_target_file_name(&self, script: &Path) -> Option<String> {
         if let Some(lnk) = self.get_actual_link_file(script) {
             match fs::read_link(lnk) {
                 Ok(lt) => Some(lt.display().to_string()),
@@ -103,7 +103,7 @@ impl FileEngine {
         }
     }
 
-    pub fn check_link(self: &Self, script: &PathBuf) -> LinkStatus {
+    pub fn check_link(&self, script: &PathBuf) -> LinkStatus {
         let link_file = self.get_tentative_link_file(script);
         debug!(
             "check_link >> checking for link with filename: {:?}",
@@ -114,22 +114,22 @@ impl FileEngine {
                 if l == *script {
                     debug!(
                         "check_link >> script file {:?} has a link with matching target",
-                        &script
+                        script
                     );
-                    return LinkStatus::LINKED;
+                    LinkStatus::LINKED
                 } else {
                     debug!(
                         "check_link >> error: script file {:?} has a link with different target",
-                        &script
+                        script
                     );
-                    return LinkStatus::ERRLINK;
+                    LinkStatus::ERRLINK
                 }
             }
             Err(e) => {
                 debug!(
                     "check_link >> error reading symlink '{}' : {}",
-                    link_file.display().to_string(),
-                    e.to_string()
+                    link_file.display(),
+                    e
                 );
                 match e.raw_os_error() {
                     Some(2) => LinkStatus::NOTLINKED, // file does not exist
@@ -139,7 +139,7 @@ impl FileEngine {
         }
     }
 
-    fn is_ignored(fname: &str, ignore: &Vec<String>) -> bool {
+    fn is_ignored(fname: &str, ignore: &[String]) -> bool {
         for i in ignore.iter() {
             if fname.contains(i) {
                 return true;
@@ -148,33 +148,29 @@ impl FileEngine {
         false
     }
 
-    pub fn make_link(target: &PathBuf, lfile: &PathBuf) -> Result<(), String> {
+    pub fn make_link(target: &Path, lfile: &PathBuf) -> Result<(), String> {
         let t = target.to_str().unwrap();
-        match unix_fs::symlink(t, &lfile) {
+        match unix_fs::symlink(t, lfile) {
             std::result::Result::Ok(_a) => {
-                debug!(
-                    "Created symbolic link: {} -> {}",
-                    lfile.display().to_string(),
-                    t
-                );
+                debug!("Created symbolic link: {} -> {}", lfile.display(), t);
                 Ok(())
             }
             Err(e) => {
-                error!("{}", e.to_string());
-                return Err(e.to_string());
+                error!("{}", e);
+                Err(e.to_string())
             }
         }
     }
 
     pub fn remove_link(lfile: &PathBuf) -> Result<(), String> {
-        match fs::remove_file(&lfile) {
+        match fs::remove_file(lfile) {
             std::result::Result::Ok(_a) => {
-                debug!("Removed symbolic link: {}", lfile.display().to_string());
+                debug!("Removed symbolic link: {}", lfile.display());
                 Ok(())
             }
             Err(e) => {
-                error!("{}", e.to_string());
-                return Err(e.to_string());
+                error!("{}", e);
+                Err(e.to_string())
             }
         }
     }

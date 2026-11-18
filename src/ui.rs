@@ -128,7 +128,7 @@ impl App {
         let current = self.file_list.state.selected().unwrap_or(0);
         let mut previous = current;
 
-        previous = if previous <= 0 {
+        previous = if previous == 0 {
             self.file_list.items.len() - 1
         } else {
             previous - 1
@@ -225,8 +225,8 @@ impl App {
             .file_list
             .items
             .iter()
-            .enumerate()
-            .map(|(_i, file_item)| {
+            // .enumerate()
+            .map(|file_item| {
                 from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
             })
             .collect();
@@ -358,7 +358,7 @@ fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> 
         _ => "   ✗ ",
     };
     let line = Line::styled(
-        format!("{} {}", symbol, value.path_buf.display().to_string()),
+        format!("{} {}", symbol, value.path_buf.display()),
         Style::default().fg(get_item_fg_color(palette, &value.islinked)),
     );
     ListItem::new(line)

@@ -40,7 +40,7 @@ fn main() {
     if args.info {
         println!(
             "Configuration file: {}",
-            AppConf::get_config_filename().display().to_string()
+            AppConf::get_config_filename().display()
         );
         println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
