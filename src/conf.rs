@@ -28,6 +28,12 @@ pub struct AppConf {
     pub is_initialized: bool,
 }
 
+impl Default for AppConf {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AppConf {
     pub fn new() -> AppConf {
         Self {
@@ -44,7 +50,6 @@ impl AppConf {
     }
 
     pub fn load_conf(&mut self, cfg_str: Option<&str>) {
-        let cfg: Config;
         let config_str: String;
 
         if let Some(s) = cfg_str {
@@ -60,7 +65,7 @@ impl AppConf {
             };
         }
 
-        cfg = match Config::builder()
+        let cfg = match Config::builder()
             .add_source(File::from_str(&config_str, FileFormat::Toml))
             .build()
         {
@@ -85,7 +90,7 @@ impl AppConf {
     fn canonicalize(f: &String) -> String {
         match Path::new(f).canonicalize() {
             Ok(p) => p.display().to_string(),
-            Err(e) => panic!("Error reading '{}'\n{}", f, e.to_string()),
+            Err(e) => panic!("Error reading '{}'\n{}", f, e),
         }
     }
 
@@ -97,7 +102,7 @@ impl AppConf {
         };
         println!(
             "Error: configuration file {:?} not found.",
-            &self.config_file
+            self.config_file
         );
         println!("\nPlease create it with the following format:");
         // print self default config
