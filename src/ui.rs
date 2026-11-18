@@ -21,6 +21,8 @@ use crate::fileengine::{FileData, FileEngine, LinkStatus};
 const MINCOLS: u16 = 70;
 const MINROWS: u16 = 12;
 
+// static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
+
 pub struct App {
     conf: Conf,
     fengine: FileEngine,
@@ -326,7 +328,7 @@ impl App {
             txt,
             Style::default().bg(color).fg(palette.bg),
         )]));
-        let _theme_txt = match self.show_theme {
+        match self.show_theme {
             false => (),
             true => lines.push(Line::from(
                 "Theme: ".to_string() + &self.theme.name.to_string(),

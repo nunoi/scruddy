@@ -192,41 +192,23 @@ mod tests {
     #[test]
     fn test_ignore() {
         let ignore = setup();
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(&"/src/legacy/tvtime.sh".to_string(), &ignore)
-        );
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(&"/src/samba/README.md".to_string(), &ignore)
-        );
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(
-                &"/home/user/src/bash-scripts/src/legacy/irexec.sh".to_string(),
-                &ignore
-            )
-        );
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(
-                &"/home/user/src/bash-scripts/src/samba/README.md".to_string(),
-                &ignore
-            )
-        );
+        assert!(FileEngine::is_ignored("/src/legacy/tvtime.sh", &ignore));
+        assert!(FileEngine::is_ignored("/src/samba/README.md", &ignore));
+        assert!(FileEngine::is_ignored(
+            "/home/user/src/bash-scripts/src/legacy/irexec.sh",
+            &ignore
+        ));
+        assert!(FileEngine::is_ignored(
+            "/home/user/src/bash-scripts/src/samba/README.md",
+            &ignore
+        ));
     }
 
     #[test]
     fn test_ignore_should_be_false() {
         let ignore = setup();
-        assert_eq!(
-            false,
-            FileEngine::is_ignored(&"/src/legacy.sh".to_string(), &ignore)
-        );
-        assert_eq!(
-            false,
-            FileEngine::is_ignored(&"/src/samba".to_string(), &ignore)
-        );
+        assert!(!FileEngine::is_ignored("/src/legacy.sh", &ignore));
+        assert!(!FileEngine::is_ignored("/src/samba", &ignore));
     }
 
     #[test]
@@ -234,13 +216,10 @@ mod tests {
         let mut ignore = setup();
         ignore.push("konsole/layouts/".to_string());
         ignore.push("alacritty".to_string());
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(
-                &"/home/user/src/bash-scripts/src/alacritty.sh".to_string(),
-                &ignore
-            )
-        );
+        assert!(FileEngine::is_ignored(
+            "/home/user/src/bash-scripts/src/alacritty.sh",
+            &ignore
+        ));
     }
 
     #[test]
@@ -249,19 +228,13 @@ mod tests {
         let mut ignore = setup();
         ignore.push("konsole/layouts/".to_string());
         ignore.push("alacritty".to_string());
-        assert_eq!(
-            false,
-            FileEngine::is_ignored(
-                &"/home/user/src/bash-scripts/src/alacritty/somescript".to_string(),
-                &ignore
-            )
-        );
-        assert_eq!(
-            true,
-            FileEngine::is_ignored(
-                &"/home/user/src/bash-scripts/src/alacritty/alacritty".to_string(),
-                &ignore
-            )
-        );
+        assert!(!FileEngine::is_ignored(
+            "/home/user/src/bash-scripts/src/alacritty/somescript",
+            &ignore
+        ));
+        assert!(FileEngine::is_ignored(
+            "/home/user/src/bash-scripts/src/alacritty/alacritty",
+            &ignore
+        ));
     }
 }
