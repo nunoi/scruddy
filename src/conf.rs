@@ -28,6 +28,15 @@ pub struct AppConf {
 }
 
 impl AppConf {
+    pub fn new() -> AppConf {
+        Self {
+            dscripts: String::from("/home/user/scripts_dir"),
+            dlinks: String::from("/home/user/bin"),
+            theme: String::from("CatppuccinMocha"),
+            max_depth: 2,
+            ignore: [].to_vec(),
+        }
+    }
     // pub fn load_conf(&mut self, cfg_str: Option<&str>) {
     // let config_str: String;
 
@@ -81,42 +90,45 @@ impl AppConf {
     //     }
     // }
 
-    pub fn print_sample_config(&self) {
-        let toml = toml::to_string(&self);
-        match toml {
-            Ok(s) => s,
-            Err(ee) => panic!("ERROR: {}", ee),
-        };
-        println!("Error: configuration file {:?} not found.", self);
-        println!("\nPlease create it with the following format:");
-        // print self default config
-        let toml = toml::to_string_pretty(&self).unwrap();
-        println!("\n##### start example config\n");
-        println!("{}", toml);
-        println!("##### end example config");
-        println!("\nExiting program due to lack of configuration file.");
-    }
-
-    pub fn get_config_filename() -> PathBuf {
-        let mut f = AppConf::get_app_config_path();
-        f.push("scruddy.toml");
-        f
-    }
-
-    fn get_app_config_path() -> PathBuf {
-        let mut path = match dirs_next::config_dir() {
-            Some(p) => p,
-            None => panic!("Configuration path not found"),
-        };
-        path.push("scruddy");
-        path
-    }
-
     pub fn get_conf(&self) -> AppConf {
         self.clone()
     }
 }
 
+pub fn get_config_filename() -> PathBuf {
+    let mut f = get_app_config_path();
+    f.push("scruddy.toml");
+    f
+}
+
+fn get_app_config_path() -> PathBuf {
+    let mut path = match dirs_next::config_dir() {
+        Some(p) => p,
+        None => panic!("Configuration path not found"),
+    };
+    path.push("scruddy");
+    path
+}
+
+pub fn print_sample_config() {
+    let conf = AppConf::new();
+    let toml = toml::to_string(&conf);
+    match toml {
+        Ok(s) => s,
+        Err(ee) => panic!("ERROR: {}", ee),
+    };
+    println!(
+        "Error: configuration file {:?} not found.",
+        get_config_filename()
+    );
+    println!("\nPlease create it with the following format:");
+    // print self default config
+    let toml = toml::to_string_pretty(&conf).unwrap();
+    println!("\n##### start example config\n");
+    println!("{}", toml);
+    println!("##### end example config");
+    println!("\nExiting program due to lack of configuration file.");
+}
 /*
 #[cfg(test)]
 mod tests {

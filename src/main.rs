@@ -1,7 +1,7 @@
 use clap::Parser;
 use clapfig::Clapfig;
 use serde::Serialize;
-use std::{env, process::exit};
+use std::{env, path::Path, process::exit};
 
 use crate::conf::AppConf;
 
@@ -44,6 +44,13 @@ pub struct Arguments {
 fn main() {
     let args = Arguments::parse();
 
+    let p = conf::get_config_filename();
+    let config_path = p.as_path();
+    if !config_path.is_file() {
+        conf::print_sample_config();
+        exit(0);
+    }
+
     let conf: AppConf = Clapfig::typed::<AppConf>()
         .app_name("scruddy")
         .cli_overrides_from(&args)
@@ -65,10 +72,10 @@ fn main() {
     if args.info {
         println!(
             "Configuration file: {}",
-            AppConf::get_config_filename().display()
+            conf::get_config_filename().display()
         );
-        println!("Arguments: {:?}", args);
         let path = env::current_dir().unwrap();
+        println!("Arguments: {:?}", args);
         println!("Current directory: {}", path.display());
         println!("The scripts directory is {}", conf.dscripts);
         println!("The links directory is {}", conf.dlinks);
