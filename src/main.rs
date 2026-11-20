@@ -1,4 +1,6 @@
 use clap::Parser;
+use clapfig::Clapfig;
+use serde::Serialize;
 use std::{env, process::exit};
 
 use crate::conf::AppConf;
@@ -7,30 +9,53 @@ pub mod conf;
 pub mod fileengine;
 pub mod ui;
 
-#[derive(Parser, Default, Debug)]
+#[derive(Parser, Default, Debug, Serialize)]
 #[command(
     author = "egsoft",
     version,
     about = "A friendly scruffy script linking buddy"
 )]
 pub struct Arguments {
-    #[arg(short, long)]
+    /// directory where scripts are located
+    #[arg(long)]
+    pub dscripts: Option<String>,
+    /// directory where links are located
+    #[arg(long)]
+    pub dlinks: Option<String>,
+    /// theme
+    #[arg(long)]
+    pub theme: Option<String>,
+    /// maximum depth to follow subdirs - using 1 will not enter subdirs
+    #[arg(long)]
+    pub max_depth: Option<usize>,
+    /// list of directories to ignore
+    #[arg(long)]
+    pub ignore: Option<Vec<String>>,
+
+    // CLI only options
     /// Print basic summary without launching the text interface
-    print: bool,
     #[arg(short, long)]
+    print: bool,
     /// Print basic info without launching the text interface
+    #[arg(short, long)]
     info: bool,
 }
 
 fn main() {
     let args = Arguments::parse();
 
+    let conf: AppConf = Clapfig::typed::<AppConf>()
+        .app_name("scruddy")
+        .cli_overrides_from(&args)
+        .load()
+        .unwrap();
+
+    // println!("config: {:?}", conf);
+
+    // conf.print_sample_config();
+
     // Logs are only available in debug versions (configured in Cargo.toml)
     env_logger::init();
-
-    let mut configuration: AppConf = AppConf::new();
-    configuration.load_conf(None);
-    let conf = configuration.get_conf();
 
     if args.print {
         let fengine = fileengine::FileEngine::new(conf.clone());

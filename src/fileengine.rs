@@ -9,10 +9,10 @@ use log::error;
 use log::trace;
 use walkdir::WalkDir;
 
-use crate::conf::Conf;
+use crate::conf::AppConf;
 
 pub struct FileEngine {
-    pub conf: Conf,
+    pub conf: AppConf,
 }
 
 #[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
@@ -32,7 +32,7 @@ pub enum LinkStatus {
 }
 
 impl FileEngine {
-    pub fn new(conf: Conf) -> Self {
+    pub fn new(conf: AppConf) -> Self {
         Self { conf }
     }
 

@@ -1,112 +1,96 @@
 use std::{
-    fs,
-    path::{Path, PathBuf},
-    process::exit,
+    // fs,
+    path::PathBuf,
+    // process::exit,
 };
 
-use config::{Config, File, FileFormat};
-use log::debug;
+use clapfig::Schema;
+// use log::debug;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct Conf {
+#[derive(Debug, Deserialize, Serialize, Clone, Schema)]
+pub struct AppConf {
     // directory where scripts are located
+    #[clapfig(default = "/home/user/scripts_dir")]
     pub dscripts: String,
     // directory where links are located
+    #[clapfig(default = "/home/user/bin")]
     pub dlinks: String,
     // theme
+    #[clapfig(default = "CatppuccinMocha")]
     pub theme: String,
     // maximum depth to follow subdirs - using 1 will not enter subdirs
+    #[clapfig(default = 2)]
     pub max_depth: usize,
     // list of directories to ignore
+    #[clapfig(default = [])]
     pub ignore: Vec<String>,
 }
 
-pub struct AppConf {
-    pub conf: Conf,
-    pub config_file: PathBuf,
-    pub is_initialized: bool,
-}
-
-impl Default for AppConf {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl AppConf {
-    pub fn new() -> AppConf {
-        Self {
-            conf: Conf {
-                dscripts: String::from("/home/user/scripts_dir"),
-                dlinks: String::from("/home/user/bin"),
-                theme: String::from("CatppuccinMocha"),
-                max_depth: 2,
-                ignore: [].to_vec(),
-            },
-            config_file: AppConf::get_config_filename(),
-            is_initialized: true,
-        }
-    }
+    // pub fn load_conf(&mut self, cfg_str: Option<&str>) {
+    // let config_str: String;
 
-    pub fn load_conf(&mut self, cfg_str: Option<&str>) {
-        let config_str: String;
+    // if let Some(s) = cfg_str {
+    //     config_str = s.to_string();
+    // } else {
+    //     debug!("Loading config file: {:?}", self.config_file);
+    //     config_str = match fs::read_to_string(&self.config_file) {
+    //         Ok(s) => s,
+    //         Err(_e) => {
+    //             self.print_sample_config();
+    //             exit(0);
+    //         }
+    //     };
+    // }
 
-        if let Some(s) = cfg_str {
-            config_str = s.to_string();
-        } else {
-            debug!("Loading config file: {:?}", self.config_file);
-            config_str = match fs::read_to_string(&self.config_file) {
-                Ok(s) => s,
-                Err(_e) => {
-                    self.print_sample_config();
-                    exit(0);
-                }
-            };
-        }
+    // let cfg = match Config::builder()
+    //     .add_source(File::from_str(&config_str, FileFormat::Toml))
+    //     .build()
+    // {
+    //     Ok(c) => c,
+    //     Err(e) => {
+    //         panic!("ERROR: {}", e);
+    //     }
+    // };
 
-        let cfg = match Config::builder()
-            .add_source(File::from_str(&config_str, FileFormat::Toml))
-            .build()
-        {
-            Ok(c) => c,
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
+    // self.conf = match cfg.try_deserialize::<Conf>() {
+    //     Ok(mut res) => {
+    //         res.dlinks = Self::canonicalize(&res.dlinks);
+    //         res.dscripts = Self::canonicalize(&res.dscripts);
+    //         res
+    //     }
+    //     Err(e) => {
+    //         panic!("ERROR: {}", e);
+    //     }
+    // };
+    // }
 
-        self.conf = match cfg.try_deserialize::<Conf>() {
-            Ok(mut res) => {
-                res.dlinks = Self::canonicalize(&res.dlinks);
-                res.dscripts = Self::canonicalize(&res.dscripts);
-                res
-            }
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
-    }
+    // pub fn normalize_paths(&mut self) {
+    //     match Path::new(&self.dscripts).canonicalize() {
+    //         Ok(p) => self.dscripts = p.display().to_string(),
+    //         Err(e) => panic!("Error reading '{}'\n{}", self.dscripts, e),
+    //     }
+    //     // Ok(())
+    // }
 
-    fn canonicalize(f: &String) -> String {
-        match Path::new(f).canonicalize() {
-            Ok(p) => p.display().to_string(),
-            Err(e) => panic!("Error reading '{}'\n{}", f, e),
-        }
-    }
+    // fn canonicalize(f: &String) -> String {
+    //     match Path::new(f).canonicalize() {
+    //         Ok(p) => p.display().to_string(),
+    //         Err(e) => panic!("Error reading '{}'\n{}", f, e),
+    //     }
+    // }
 
-    fn print_sample_config(&self) {
-        let toml = toml::to_string(&self.conf);
+    pub fn print_sample_config(&self) {
+        let toml = toml::to_string(&self);
         match toml {
             Ok(s) => s,
             Err(ee) => panic!("ERROR: {}", ee),
         };
-        println!(
-            "Error: configuration file {:?} not found.",
-            self.config_file
-        );
+        println!("Error: configuration file {:?} not found.", self);
         println!("\nPlease create it with the following format:");
         // print self default config
-        let toml = toml::to_string_pretty(&self.conf).unwrap();
+        let toml = toml::to_string_pretty(&self).unwrap();
         println!("\n##### start example config\n");
         println!("{}", toml);
         println!("##### end example config");
@@ -115,7 +99,7 @@ impl AppConf {
 
     pub fn get_config_filename() -> PathBuf {
         let mut f = AppConf::get_app_config_path();
-        f.push("settings.toml");
+        f.push("scruddy.toml");
         f
     }
 
@@ -128,11 +112,12 @@ impl AppConf {
         path
     }
 
-    pub fn get_conf(&self) -> Conf {
-        self.conf.clone()
+    pub fn get_conf(&self) -> AppConf {
+        self.clone()
     }
 }
 
+/*
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +176,9 @@ theme = "CatppuccinMocha"
         let _conf: Conf = c.try_deserialize().unwrap();
     }
 }
+
+    */
+
 /*
 let config_home =
 var("XDG_CONFIG_HOME").or_else(|_| var("HOME").map(|home| format!("{}/.config", home)));

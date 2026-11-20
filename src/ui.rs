@@ -15,7 +15,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::Conf;
+use crate::conf::AppConf;
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 
 const MINCOLS: u16 = 70;
@@ -24,7 +24,7 @@ const MINROWS: u16 = 12;
 // static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
 
 pub struct App {
-    conf: Conf,
+    conf: AppConf,
     fengine: FileEngine,
     should_exit: bool,
     show_theme: bool,
@@ -40,7 +40,7 @@ struct FileList {
 }
 
 impl App {
-    pub fn new(conf: Conf) -> App {
+    pub fn new(conf: AppConf) -> App {
         let tname = conf.theme.clone();
         let feng = FileEngine::new(conf.clone());
         Self {
