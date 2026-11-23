@@ -9,7 +9,7 @@ use log::error;
 use log::trace;
 use walkdir::WalkDir;
 
-use crate::conf::AppConf;
+use crate::conf::{self, AppConf};
 
 pub struct FileEngine {
     pub conf: AppConf,
@@ -31,9 +31,17 @@ pub enum LinkStatus {
     ERRLINK, // error: link with same name to diff target exists
 }
 
+impl Default for FileEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl FileEngine {
-    pub fn new(conf: AppConf) -> Self {
-        Self { conf }
+    pub fn new() -> Self {
+        Self {
+            conf: conf::get().clone(),
+        }
     }
 
     pub fn get_file_list(&self) -> Vec<FileData> {

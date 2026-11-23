@@ -1,12 +1,10 @@
-use std::{
-    // fs,
-    path::PathBuf,
-    // process::exit,
-};
+use std::{path::PathBuf, sync::OnceLock};
 
-use clapfig::Schema;
+use clapfig::{Clapfig, Schema};
 // use log::debug;
 use serde::{Deserialize, Serialize};
+
+use crate::Arguments;
 
 #[derive(Debug, Deserialize, Serialize, Clone, Schema)]
 pub struct AppConf {
@@ -23,77 +21,48 @@ pub struct AppConf {
     #[clapfig(default = 2)]
     pub max_depth: usize,
     // list of directories to ignore
-    #[clapfig(default = [])]
+    #[clapfig(default = ["/some/dir/ignored1", "/some/dir/ignored2" ])]
     pub ignore: Vec<String>,
 }
 
-impl AppConf {
-    pub fn new() -> AppConf {
-        Self {
-            dscripts: String::from("/home/user/scripts_dir"),
-            dlinks: String::from("/home/user/bin"),
-            theme: String::from("CatppuccinMocha"),
-            max_depth: 2,
-            ignore: [].to_vec(),
-        }
-    }
-    // pub fn load_conf(&mut self, cfg_str: Option<&str>) {
-    // let config_str: String;
+static CONF: OnceLock<AppConf> = OnceLock::new();
 
-    // if let Some(s) = cfg_str {
-    //     config_str = s.to_string();
-    // } else {
-    //     debug!("Loading config file: {:?}", self.config_file);
-    //     config_str = match fs::read_to_string(&self.config_file) {
-    //         Ok(s) => s,
-    //         Err(_e) => {
-    //             self.print_sample_config();
-    //             exit(0);
-    //         }
-    //     };
-    // }
-
-    // let cfg = match Config::builder()
-    //     .add_source(File::from_str(&config_str, FileFormat::Toml))
-    //     .build()
-    // {
-    //     Ok(c) => c,
-    //     Err(e) => {
-    //         panic!("ERROR: {}", e);
-    //     }
-    // };
-
-    // self.conf = match cfg.try_deserialize::<Conf>() {
-    //     Ok(mut res) => {
-    //         res.dlinks = Self::canonicalize(&res.dlinks);
-    //         res.dscripts = Self::canonicalize(&res.dscripts);
-    //         res
-    //     }
-    //     Err(e) => {
-    //         panic!("ERROR: {}", e);
-    //     }
-    // };
-    // }
-
-    // pub fn normalize_paths(&mut self) {
-    //     match Path::new(&self.dscripts).canonicalize() {
-    //         Ok(p) => self.dscripts = p.display().to_string(),
-    //         Err(e) => panic!("Error reading '{}'\n{}", self.dscripts, e),
-    //     }
-    //     // Ok(())
-    // }
-
-    // fn canonicalize(f: &String) -> String {
-    //     match Path::new(f).canonicalize() {
-    //         Ok(p) => p.display().to_string(),
-    //         Err(e) => panic!("Error reading '{}'\n{}", f, e),
-    //     }
-    // }
-
-    pub fn get_conf(&self) -> AppConf {
-        self.clone()
-    }
+/// Access the loaded configuration anywhere in the app.
+pub fn get() -> &'static AppConf {
+    CONF.get().expect("Config must be initialized at startup")
 }
+
+pub fn init_config(args: &Arguments) -> Result<&'static AppConf, clapfig::ClapfigError> {
+    let cfg = Clapfig::typed::<AppConf>()
+        .app_name("scruddy")
+        .cli_overrides_from(&args)
+        .load()?;
+
+    // let cfg = builder.load()?;
+    Ok(CONF.get_or_init(|| cfg))
+}
+
+// impl Default for AppConf {
+//     fn default() -> Self {
+//         Self::new()
+//     }
+// }
+
+// impl AppConf {
+//     pub fn new() -> AppConf {
+//         Self {
+//             dscripts: String::from("/home/user/scripts_dir"),
+//             dlinks: String::from("/home/user/bin"),
+//             theme: String::from("CatppuccinMocha"),
+//             max_depth: 2,
+//             ignore: [
+//                 "/some/dir/ignored1".to_string(),
+//                 "/some/dir/ignored2".to_string(),
+//             ]
+//             .to_vec(),
+//         }
+//     }
+// }
 
 pub fn get_config_filename() -> PathBuf {
     let mut f = get_app_config_path();
@@ -110,8 +79,11 @@ fn get_app_config_path() -> PathBuf {
     path
 }
 
+// This is used when config file does not exist
+// We need to init config to print example config
 pub fn print_sample_config() {
-    let conf = AppConf::new();
+    let _ = init_config(&Arguments::default());
+    let conf = get();
     let toml = toml::to_string(&conf);
     match toml {
         Ok(s) => s,

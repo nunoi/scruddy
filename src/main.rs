@@ -1,9 +1,6 @@
 use clap::Parser;
-use clapfig::Clapfig;
 use serde::Serialize;
-use std::{env, path::Path, process::exit};
-
-use crate::conf::AppConf;
+use std::{env, process::exit};
 
 pub mod conf;
 pub mod fileengine;
@@ -44,6 +41,7 @@ pub struct Arguments {
 fn main() {
     let args = Arguments::parse();
 
+    // if config file does not exist print sample config and exit
     let p = conf::get_config_filename();
     let config_path = p.as_path();
     if !config_path.is_file() {
@@ -51,21 +49,13 @@ fn main() {
         exit(0);
     }
 
-    let conf: AppConf = Clapfig::typed::<AppConf>()
-        .app_name("scruddy")
-        .cli_overrides_from(&args)
-        .load()
-        .unwrap();
-
-    // println!("config: {:?}", conf);
-
-    // conf.print_sample_config();
+    let conf = conf::init_config(&args).unwrap();
 
     // Logs are only available in debug versions (configured in Cargo.toml)
     env_logger::init();
 
     if args.print {
-        let fengine = fileengine::FileEngine::new(conf.clone());
+        let fengine = fileengine::FileEngine::new();
         ui::pretty_print(fengine);
         exit(0);
     }
@@ -82,6 +72,6 @@ fn main() {
         exit(0);
     }
     println!("MODE: Ratatui mode.");
-    let app = ui::App::new(conf.clone());
+    let app = ui::App::new();
     let _ = ratatui::run(|terminal| app.run(terminal));
 }
