@@ -47,11 +47,10 @@ impl Default for App {
 
 impl App {
     pub fn new() -> App {
-        let cfg = conf::get();
-        let tname = cfg.theme.clone();
+        let tname = conf::get().theme.clone();
         let feng = FileEngine::new();
         Self {
-            conf: cfg.clone(),
+            conf: conf::get().clone(),
             should_exit: false,
             show_theme: false,
             error_message: None,
