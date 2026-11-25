@@ -15,7 +15,8 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::Conf;
+use crate::APPNAME;
+use crate::conf::{self, AppConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 
 const MINCOLS: u16 = 70;
@@ -24,7 +25,7 @@ const MINROWS: u16 = 12;
 // static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
 
 pub struct App {
-    conf: Conf,
+    conf: AppConf,
     fengine: FileEngine,
     should_exit: bool,
     show_theme: bool,
@@ -39,12 +40,18 @@ struct FileList {
     state: ListState,
 }
 
+impl Default for App {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl App {
-    pub fn new(conf: Conf) -> App {
-        let tname = conf.theme.clone();
-        let feng = FileEngine::new(conf.clone());
+    pub fn new() -> App {
+        let tname = conf::get().theme.clone();
+        let feng = FileEngine::new();
         Self {
-            conf,
+            conf: conf::get().clone(),
             should_exit: false,
             show_theme: false,
             error_message: None,
@@ -199,11 +206,14 @@ impl Widget for &mut App {
 /// Rendering logic for the app
 impl App {
     fn render_header(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new("scruddy - a friendly scruffy script linking buddy")
-            .bold()
-            .centered()
-            .fg(self.palette.secondary)
-            .render(area, buf);
+        Paragraph::new(format!(
+            "{}{}",
+            APPNAME, " - a friendly scruffy script linking buddy"
+        ))
+        .bold()
+        .centered()
+        .fg(self.palette.secondary)
+        .render(area, buf);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
@@ -227,10 +237,7 @@ impl App {
             .file_list
             .items
             .iter()
-            // .enumerate()
-            .map(|file_item| {
-                from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
-            })
+            .map(|file_item| from(palette, file_item, self.conf.dlinks.clone()))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one

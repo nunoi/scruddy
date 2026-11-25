@@ -12,7 +12,7 @@ a link to unlinked scripts.
 
 ## Configuration
 
-Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/settings.toml`
+Configuration file: `$XDG_CONFIG_HOME/.config/scruddy/scruddy.toml`
 
 Available themes can be found [here](https://github.com/ricardodantas/ratatui-themes)
 

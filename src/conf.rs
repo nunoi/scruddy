@@ -1,219 +1,166 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::{path::PathBuf, sync::OnceLock};
 
-use config::{Config, File, FileFormat};
-use log::debug;
+use clapfig::{Clapfig, Schema};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct Conf {
+use crate::{APPNAME, Arguments};
+
+#[derive(Debug, Deserialize, Serialize, Clone, Schema)]
+pub struct AppConf {
     // directory where scripts are located
+    #[clapfig(default = "/home/user/scripts_dir")]
     pub dscripts: String,
     // directory where links are located
+    #[clapfig(default = "/home/user/bin")]
     pub dlinks: String,
     // theme
+    #[clapfig(default = "CatppuccinMocha")]
     pub theme: String,
     // maximum depth to follow subdirs - using 1 will not enter subdirs
+    #[clapfig(default = 2)]
     pub max_depth: usize,
     // list of directories to ignore
+    #[clapfig(default = ["/some/dir/ignored1", "/some/dir/ignored2" ])]
     pub ignore: Vec<String>,
 }
 
-pub struct AppConf {
-    pub conf: Conf,
-    pub config_file: PathBuf,
-    pub is_initialized: bool,
+static CONF: OnceLock<AppConf> = OnceLock::new();
+
+/// Access the loaded configuration anywhere in the app.
+pub fn get() -> &'static AppConf {
+    CONF.get().expect("Config must be initialized at startup")
 }
 
-impl Default for AppConf {
-    fn default() -> Self {
-        Self::new()
-    }
+pub fn init_config(args: &Arguments) -> Result<&'static AppConf, clapfig::ClapfigError> {
+    let cfg = Clapfig::typed::<AppConf>()
+        .app_name(APPNAME)
+        .cli_overrides_from(&args)
+        .load()?;
+
+    // let cfg = builder.load()?;
+    Ok(CONF.get_or_init(|| cfg))
 }
 
-impl AppConf {
-    pub fn new() -> AppConf {
-        Self {
-            conf: Conf {
-                dscripts: String::from("/home/user/scripts_dir"),
-                dlinks: String::from("/home/user/bin"),
-                theme: String::from("CatppuccinMocha"),
-                max_depth: 2,
-                ignore: [].to_vec(),
-            },
-            config_file: AppConf::get_config_filename(),
-            is_initialized: true,
-        }
-    }
+pub fn get_config_filename() -> PathBuf {
+    let mut f = get_app_config_path();
+    f.push(get_cfg_filename());
+    f
+}
 
-    pub fn load_conf(&mut self, cfg_str: Option<&str>) {
-        let config_str: String;
+fn get_cfg_filename() -> String {
+    format!("{}{}", APPNAME, ".toml")
+}
 
-        if let Some(s) = cfg_str {
-            config_str = s.to_string();
-        } else {
-            debug!("Loading config file: {:?}", self.config_file);
-            config_str = match fs::read_to_string(&self.config_file) {
-                Ok(s) => s,
-                Err(_e) => {
-                    self.print_sample_config();
-                    exit(0);
-                }
-            };
-        }
+fn get_app_config_path() -> PathBuf {
+    let mut path = match dirs_next::config_dir() {
+        Some(p) => p,
+        None => panic!("Configuration path not found"),
+    };
+    path.push(APPNAME);
+    path
+}
 
-        let cfg = match Config::builder()
-            .add_source(File::from_str(&config_str, FileFormat::Toml))
-            .build()
-        {
-            Ok(c) => c,
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
-
-        self.conf = match cfg.try_deserialize::<Conf>() {
-            Ok(mut res) => {
-                res.dlinks = Self::canonicalize(&res.dlinks);
-                res.dscripts = Self::canonicalize(&res.dscripts);
-                res
-            }
-            Err(e) => {
-                panic!("ERROR: {}", e);
-            }
-        };
-    }
-
-    fn canonicalize(f: &String) -> String {
-        match Path::new(f).canonicalize() {
-            Ok(p) => p.display().to_string(),
-            Err(e) => panic!("Error reading '{}'\n{}", f, e),
-        }
-    }
-
-    fn print_sample_config(&self) {
-        let toml = toml::to_string(&self.conf);
-        match toml {
-            Ok(s) => s,
-            Err(ee) => panic!("ERROR: {}", ee),
-        };
-        println!(
-            "Error: configuration file {:?} not found.",
-            self.config_file
-        );
-        println!("\nPlease create it with the following format:");
-        // print self default config
-        let toml = toml::to_string_pretty(&self.conf).unwrap();
-        println!("\n##### start example config\n");
-        println!("{}", toml);
-        println!("##### end example config");
-        println!("\nExiting program due to lack of configuration file.");
-    }
-
-    pub fn get_config_filename() -> PathBuf {
-        let mut f = AppConf::get_app_config_path();
-        f.push("settings.toml");
-        f
-    }
-
-    fn get_app_config_path() -> PathBuf {
-        let mut path = match dirs_next::config_dir() {
-            Some(p) => p,
-            None => panic!("Configuration path not found"),
-        };
-        path.push("scruddy");
-        path
-    }
-
-    pub fn get_conf(&self) -> Conf {
-        self.conf.clone()
-    }
+// This is used when config file does not exist
+// We need to init config to create and print example config
+pub fn print_sample_config() {
+    let _ = init_config(&Arguments::default());
+    let conf = get();
+    let toml = toml::to_string(&conf);
+    match toml {
+        Ok(s) => s,
+        Err(ee) => panic!("ERROR: {}", ee),
+    };
+    println!(
+        "Error: configuration file {:?} not found.",
+        get_config_filename()
+    );
+    println!("\nPlease create it with the following format:");
+    // print self default config
+    let toml = toml::to_string_pretty(&conf).unwrap();
+    println!("\n##### start example config\n");
+    println!("{}", toml);
+    println!("##### end example config");
+    println!("\nExiting program due to lack of configuration file.");
 }
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+    use clapfig::Layer;
+
     use super::*;
-    use config::FileFormat;
+
+    #[test]
+    fn test_config_filename() {
+        assert!(
+            get_config_filename()
+                .display()
+                .to_string()
+                .ends_with(".config/scruddy/scruddy.toml")
+        );
+    }
+
+    #[test]
+    fn test_defaults() {
+        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
+        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
+        let conf: AppConf = builder.load().unwrap();
+        assert_eq!(conf.dscripts, "/home/user/scripts_dir");
+        assert_eq!(conf.dlinks, "/home/user/bin");
+        assert_eq!(conf.ignore, ["/some/dir/ignored1", "/some/dir/ignored2"]);
+        assert_eq!(conf.theme, "CatppuccinMocha");
+    }
 
     #[test]
     fn test_file() {
-        let c = Config::builder()
-            .add_source(File::from_str(
-                r#"
-title = "scruddy configuration file"
-theme = "CatppuccinMocha"
-dscripts = "/home/user/src/bash-scripts/src"
-dlinks = "/home/user/bin"
-max_depth = "2"
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
-                "#,
-                FileFormat::Toml,
-            ))
-            .build()
-            .unwrap();
-
-        let conf: Conf = c.try_deserialize().unwrap();
-        println!("{:?}", conf);
-        assert_eq!(conf.dscripts, "/home/user/src/bash-scripts/src");
+        let cli = Arguments::try_parse_from([
+            "scruddy",
+            "--dscripts",
+            "/home/user/scripts_dir",
+            "--dlinks",
+            "/home/user/bin",
+            "--theme",
+            "CatppuccinMocha",
+            "--max-depth",
+            "2",
+            "--ignore",
+            "/some/dir/ignored1, /some/dir/ignored2",
+        ])
+        .unwrap();
+        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
+        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
+        let conf: AppConf = builder.cli_overrides_from(&cli).load().unwrap();
+        assert_eq!(conf.dscripts, "/home/user/scripts_dir");
         assert_eq!(conf.dlinks, "/home/user/bin");
-        assert_eq!(conf.ignore[0], "classdojo/");
         assert_eq!(conf.theme, "CatppuccinMocha");
+        assert_eq!(conf.max_depth, 2);
+        assert_eq!(conf.ignore, vec!["/some/dir/ignored1, /some/dir/ignored2"]);
     }
 
     #[test]
     #[should_panic]
     fn test_file_error_parse() {
-        let c = Config::builder()
-            .add_source(File::from_str(
-                r#"
-title = "scruddy configuration file"
-
-dscripts = "~/src/bash-scripts/src"
-
-dlinks = "~/bin"
-
-igno = ["classdojo"]
-
-theme = "CatppuccinMocha"
-
-                "#,
-                FileFormat::Toml,
-            ))
-            .build()
-            .unwrap();
-
-        let _conf: Conf = c.try_deserialize().unwrap();
+        let cli = Arguments::try_parse_from([
+            "scruddy",
+            "--dscripts",
+            "/home/user/scripts_dir",
+            "--dlinks",
+            "/home/user/bin",
+            "--BADOPTION",
+            "CatppuccinMocha",
+            "--max-depth",
+            "2",
+            "--ignore",
+            "/some/dir/ignored1, /some/dir/ignored2",
+        ])
+        .unwrap();
+        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
+        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
+        let conf: AppConf = builder.cli_overrides_from(&cli).load().unwrap();
+        assert_eq!(conf.dscripts, "/home/user/scripts_dir");
+        assert_eq!(conf.dlinks, "/home/user/bin");
+        assert_eq!(conf.theme, "CatppuccinMocha");
+        assert_eq!(conf.max_depth, 2);
+        assert_eq!(conf.ignore, vec!["/some/dir/ignored1, /some/dir/ignored2"]);
     }
 }
-/*
-let config_home =
-var("XDG_CONFIG_HOME").or_else(|_| var("HOME").map(|home| format!("{}/.config", home)));
-println!("{:?}", config_home);
- */
-/*
-use std::fs::File;
-use std::io::ErrorKind;
-
-fn main() {
-    let greeting_file_result = File::open("hello.txt");
-
-    let greeting_file = match greeting_file_result {
-        Ok(file) => file,
-        Err(error) => match error.kind() {
-            ErrorKind::NotFound => match File::create("hello.txt") {
-                Ok(fc) => fc,
-                Err(e) => panic!("Problem creating the file: {e:?}"),
-            },
-            _ => {
-                panic!("Problem opening the file: {error:?}");
-            }
-        },
-    };
-}
-     */
