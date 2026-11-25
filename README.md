@@ -19,8 +19,6 @@ Available themes can be found [here](https://github.com/ricardodantas/ratatui-th
 ### Sample configuration file
 
 ~~~toml
-# title - not used by the program
-title = "scruddy configuration file"
 # theme name
 theme = "CatppuccinMocha"
 # directory where links are located
