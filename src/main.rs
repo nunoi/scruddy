@@ -38,6 +38,8 @@ pub struct Arguments {
     info: bool,
 }
 
+static APPNAME: &str = env!("CARGO_PKG_NAME");
+
 fn main() {
     let args = Arguments::parse();
 
@@ -65,7 +67,8 @@ fn main() {
             conf::get_config_filename().display()
         );
         let path = env::current_dir().unwrap();
-        println!("Arguments: {:?}", args);
+        println!("Config file options: {:?}", conf);
+        println!("Command line arguments: {:?}", args);
         println!("Current directory: {}", path.display());
         println!("The scripts directory is {}", conf.dscripts);
         println!("The links directory is {}", conf.dlinks);

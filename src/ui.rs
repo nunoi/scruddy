@@ -15,6 +15,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
+use crate::APPNAME;
 use crate::conf::{self, AppConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 
@@ -205,11 +206,14 @@ impl Widget for &mut App {
 /// Rendering logic for the app
 impl App {
     fn render_header(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new("scruddy - a friendly scruffy script linking buddy")
-            .bold()
-            .centered()
-            .fg(self.palette.secondary)
-            .render(area, buf);
+        Paragraph::new(format!(
+            "{}{}",
+            APPNAME, " - a friendly scruffy script linking buddy"
+        ))
+        .bold()
+        .centered()
+        .fg(self.palette.secondary)
+        .render(area, buf);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
@@ -233,10 +237,7 @@ impl App {
             .file_list
             .items
             .iter()
-            // .enumerate()
-            .map(|file_item| {
-                from(palette, file_item, self.conf.dlinks.clone()) // .bg(color)
-            })
+            .map(|file_item| from(palette, file_item, self.conf.dlinks.clone()))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
