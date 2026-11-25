@@ -300,13 +300,13 @@ impl App {
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        let tmp = self.fengine.get_actual_link_file_name(&item.path_buf);
+        let tmp = self.fengine.get_actual_link_filename(&item.path_buf);
         if !tmp.is_empty() {
             ldirtxt.push_span(tmp);
         }
         debug!("get_info >> item: {:?}", item);
         let mut lines = vec![ldirtxt, sdirtxt];
-        let mut s = self.fengine.get_actual_link_file_name(&item.path_buf);
+        let mut s = self.fengine.get_actual_link_filename(&item.path_buf);
         let (txt, color) = match item.islinked {
             LinkStatus::LINKED => {
                 s.push_str(" -> ");
@@ -322,7 +322,7 @@ impl App {
             LinkStatus::ERRLINK => {
                 let t = self
                     .fengine
-                    .get_actual_link_target_file_name(&item.path_buf)
+                    .get_actual_link_target_filename(&item.path_buf)
                     .unwrap();
                 s.push_str(" -> ");
                 s.push_str(&t);
@@ -390,7 +390,7 @@ pub fn pretty_print(feng: FileEngine) {
             LinkStatus::NOTLINKED => ("☐ ".to_string(), "[NO LINK]".to_string()),
             LinkStatus::LINKED => (
                 "✓ ".to_string(),
-                feng.get_actual_link_file_name(&file.path_buf),
+                feng.get_actual_link_filename(&file.path_buf),
             ),
         };
         let symbol_str = " -> ".to_string();

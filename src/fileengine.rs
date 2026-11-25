@@ -93,14 +93,14 @@ impl FileEngine {
         }
     }
 
-    pub fn get_actual_link_file_name(&self, script: &Path) -> String {
+    pub fn get_actual_link_filename(&self, script: &Path) -> String {
         match self.get_actual_link_file(script) {
             Some(f) => f.display().to_string(),
             None => "".to_string(),
         }
     }
 
-    pub fn get_actual_link_target_file_name(&self, script: &Path) -> Option<String> {
+    pub fn get_actual_link_target_filename(&self, script: &Path) -> Option<String> {
         if let Some(lnk) = self.get_actual_link_file(script) {
             match fs::read_link(lnk) {
                 Ok(lt) => Some(lt.display().to_string()),
