@@ -320,12 +320,12 @@ impl App {
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
-                let t = self
-                    .fengine
-                    .get_actual_link_target_filename(&item.path_buf)
-                    .unwrap();
-                s.push_str(" -> ");
-                s.push_str(&t);
+                if let Some(t) = self.fengine.get_actual_link_target_filename(&item.path_buf) {
+                    s.push_str(" -> ");
+                    s.push_str(&t);
+                } else {
+                    s = "".to_string();
+                }
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.error)
             }
