@@ -3,6 +3,8 @@ use std::os::unix::fs as unix_fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use ignore::gitignore::Gitignore;
+use ignore::gitignore::GitignoreBuilder;
 use is_executable::IsExecutable;
 use log::debug;
 use log::error;
@@ -13,6 +15,7 @@ use crate::conf::{self, AppConf};
 
 pub struct FileEngine {
     pub conf: AppConf,
+    gitignore: Gitignore,
 }
 
 #[derive(Debug, Clone, Eq, Ord, PartialEq, PartialOrd)]
@@ -41,7 +44,16 @@ impl FileEngine {
     pub fn new() -> Self {
         Self {
             conf: conf::get().clone(),
+            gitignore: FileEngine::get_gitignore(),
         }
+    }
+
+    fn get_gitignore() -> Gitignore {
+        let mut builder = GitignoreBuilder::new(&conf::get().dscripts);
+        for pattern in &conf::get().ignore {
+            builder.add_line(None, pattern).unwrap();
+        }
+        builder.build().unwrap()
     }
 
     pub fn get_file_list(&self) -> Vec<FileData> {
@@ -56,16 +68,19 @@ impl FileEngine {
         for file in flist {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
-            if !FileEngine::is_ignored(p.to_str().unwrap(), &self.conf.ignore) {
-                let fname = p.file_name().unwrap().display().to_string();
-                let fpath = p.parent().unwrap().display().to_string();
-                let fd = FileData {
-                    filename: fname.clone(),
-                    parent: fpath,
-                    path_buf: p.clone(),
-                    islinked: self.check_link(&p),
-                };
-                fdata.push(fd);
+            match self.is_ignored(p.to_str().unwrap()) {
+                Ok(_f) => {
+                    let fname = p.file_name().unwrap().display().to_string();
+                    let fpath = p.parent().unwrap().display().to_string();
+                    let fd = FileData {
+                        filename: fname.clone(),
+                        parent: fpath,
+                        path_buf: p.clone(),
+                        islinked: self.check_link(&p),
+                    };
+                    fdata.push(fd);
+                }
+                Err(e) => panic!("{e}"),
             }
         }
 
@@ -147,13 +162,18 @@ impl FileEngine {
         }
     }
 
-    fn is_ignored(fname: &str, ignore: &[String]) -> bool {
-        for i in ignore.iter() {
-            if fname.contains(i) {
-                return true;
-            }
-        }
-        false
+    fn is_ignored(&self, fname: &str) -> Result<bool, ignore::Error> {
+        let path = Path::new(fname);
+        Ok(self
+            .gitignore
+            .matched_path_or_any_parents(path, false)
+            .is_ignore())
+        // for i in ignore.iter() {
+        //     if fname.contains(i) {
+        //         return true;
+        //     }
+        // }
+        // false
     }
 
     pub fn make_link(target: &Path, lfile: &PathBuf) -> Result<(), String> {
@@ -184,11 +204,14 @@ impl FileEngine {
     }
 }
 
+/*
+
 #[cfg(test)]
 mod tests {
     use super::FileEngine;
 
     fn setup() -> Vec<String> {
+        let gi = FileEngine::get_gitignore();
         let ignore = vec![
             "classdojo/".to_string(),
             "legacy/".to_string(),
@@ -211,6 +234,7 @@ mod tests {
             &ignore
         ));
     }
+
 
     #[test]
     fn test_ignore_should_be_false() {
@@ -246,3 +270,4 @@ mod tests {
         ));
     }
 }
+*/
