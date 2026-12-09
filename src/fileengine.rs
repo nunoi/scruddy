@@ -87,9 +87,9 @@ impl FileEngine {
 
     fn get_actual_link_file(&self, script: &Path) -> Option<PathBuf> {
         let l = self.get_tentative_link_file(script);
-        match l.exists() {
-            true => Some(l),
-            false => None,
+        match l.try_exists() {
+            Ok(_lnk) => Some(l),
+            Err(_e) => None,
         }
     }
 
