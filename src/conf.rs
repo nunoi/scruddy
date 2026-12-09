@@ -32,11 +32,17 @@ pub fn get() -> &'static AppConf {
 }
 
 pub fn init_config(args: &Arguments) -> Result<&'static AppConf, clapfig::ClapfigError> {
-    let cfg = Clapfig::typed::<AppConf>()
+    let mut cfg = Clapfig::typed::<AppConf>()
         .app_name(APPNAME)
         .cli_overrides_from(&args)
         .load()?;
 
+    cfg.dscripts = PathBuf::from(shellexpand::tilde(&cfg.dscripts).as_ref())
+        .to_string_lossy()
+        .to_string();
+    cfg.dlinks = PathBuf::from(shellexpand::tilde(&cfg.dlinks).as_ref())
+        .to_string_lossy()
+        .to_string();
     // let cfg = builder.load()?;
     Ok(CONF.get_or_init(|| cfg))
 }

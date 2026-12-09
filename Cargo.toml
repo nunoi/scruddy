@@ -14,5 +14,6 @@ log = { version = "0.4.35", features = ["release_max_level_off"] }
 ratatui = "0.30.2"
 ratatui-themes = "0.4.0"
 serde = { version = "1.0.229", features = ["derive"] }
+shellexpand = "3.1.2"
 toml = "1.2.1"
 walkdir = "2.5.0"
