@@ -46,9 +46,6 @@ impl FileEngine {
 
     pub fn get_file_list(&self) -> Vec<FileData> {
         debug!("get_file_list >> getting file list");
-        debug!("get_file_list >> dscripts: {:?}", &self.conf.dscripts);
-        let ds = Path::new(&self.conf.dscripts).canonicalize();
-        debug!("get_file_list >> ds: {:?}", ds);
         let mut fdata = Vec::with_capacity(64);
         let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.dscripts)
             .max_depth(self.conf.max_depth)
@@ -56,7 +53,6 @@ impl FileEngine {
             .filter_map(|file| file.ok())
             .filter(|file| file.path().is_executable())
             .collect();
-        debug!("get_file_list >> got: {:?}", flist);
         for file in flist {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
@@ -130,23 +126,11 @@ impl FileEngine {
                     );
                     LinkStatus::LINKED
                 } else {
-                    match self.get_actual_link_target_filename(script) {
-                        Some(l) => {
-                            debug!(
-                                "check_link >> error: script file {:?} has a link with different target {:?}",
-                                script,
-                                self.get_actual_link_target_filename(script)
-                            );
-                            LinkStatus::ERRLINK
-                        }
-                        None => {
-                            debug!(
-                                "check_link >> error: link {:?} exists but does not target {:?} instead it targets {:?}",
-                                link_file, script, l
-                            );
-                            LinkStatus::ERRLINK
-                        }
-                    }
+                    debug!(
+                        "check_link >> error: script file {:?} has a link with different target",
+                        script
+                    );
+                    LinkStatus::ERRLINK
                 }
             }
             Err(e) => {
