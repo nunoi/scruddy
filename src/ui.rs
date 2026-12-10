@@ -18,6 +18,7 @@ use ratatui_themes::{Theme, ThemeName, ThemePalette};
 use crate::APPNAME;
 use crate::conf::{self, AppConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
+use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 
 const MINCOLS: u16 = 70;
 const MINROWS: u16 = 12;
@@ -33,6 +34,7 @@ pub struct App {
     file_list: FileList,
     theme: Theme,
     palette: ThemePalette,
+    theme_picker: ThemePicker,
 }
 
 struct FileList {
@@ -62,6 +64,7 @@ impl App {
                 state: ListState::default().with_selected(Some(0)),
             },
             fengine: feng,
+            theme_picker: ThemePicker::new(),
         }
     }
 
@@ -85,6 +88,16 @@ impl App {
     }
 
     fn handle_key(&mut self, key: KeyEvent) {
+        if self.theme_picker.is_open {
+            match self.theme_picker.handle_key(key) {
+                PickerAction::Selected(th) => {
+                    self.theme = Theme::new(th.name);
+                    self.palette = self.theme.palette();
+                }
+                PickerAction::Cancelled | PickerAction::None => {}
+            }
+            return;
+        }
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => self.should_exit = true,
             KeyCode::Char('j') | KeyCode::Down => self.select_next(),
@@ -92,24 +105,11 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
-            KeyCode::Char('+') => self.theme_next(),
-            KeyCode::Char('-') => self.theme_prev(),
+            KeyCode::Char('t') => self.theme_picker.open(),
+            // KeyCode::Char('+') => self.theme_next(),
+            // KeyCode::Char('-') => self.theme_prev(),
             _ => {}
         }
-    }
-
-    fn theme_next(&mut self) {
-        self.show_theme = true;
-        let current = self.theme.name;
-        self.theme = Theme::new(current.next());
-        self.palette = self.theme.palette();
-    }
-
-    fn theme_prev(&mut self) {
-        self.show_theme = true;
-        let current = self.theme.name;
-        self.theme = Theme::new(current.prev());
-        self.palette = self.theme.palette();
     }
 
     fn select_next(&mut self) {
@@ -200,6 +200,7 @@ impl Widget for &mut App {
         self.render_footer(footer_area, buf);
         self.render_list(list_area, buf);
         self.render_selected_item(item_area, buf);
+        self.theme_picker.render(area, buf, self.theme.palette());
     }
 }
 
@@ -248,7 +249,7 @@ impl App {
                     .bg(palette.selection)
                     .add_modifier(Modifier::BOLD),
             )
-            .highlight_symbol(">")
+            .highlight_symbol("▶")
             .highlight_spacing(HighlightSpacing::Always);
 
         // We need to disambiguate this trait method as both `Widget` and `StatefulWidget` share the
