@@ -5,6 +5,7 @@ use std::{env, process::exit};
 pub mod conf;
 pub mod fileengine;
 pub mod ui;
+pub mod widgets;
 
 #[derive(Parser, Default, Debug, Serialize)]
 #[command(
