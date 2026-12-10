@@ -9,6 +9,7 @@ clapfig = "0.26.0"
 crossterm = "0.29.0"
 dirs-next = "2.0.0"
 env_logger = "0.11.11"
+ignore = "0.4.35"
 is_executable = "1.0.6"
 log = { version = "0.4.35", features = ["release_max_level_off"] }
 ratatui = "0.30.2"
