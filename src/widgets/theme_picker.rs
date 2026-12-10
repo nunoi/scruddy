@@ -2,8 +2,9 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
+    prelude::Widget,
     style::{Modifier, Style},
-    widgets::{Block, Borders, List, ListItem, ListState, StatefulWidget},
+    widgets::{Block, Borders, Clear, List, ListItem, ListState, StatefulWidget},
 };
 use ratatui_themes::{ThemeName, ThemePalette};
 
@@ -88,7 +89,7 @@ impl ThemePicker {
         let popup_area = centered_rect(45, height, area);
 
         // 1. Clear underlying cells directly on the buffer
-        // Clear.render(popup_area, buf);
+        Clear.render(popup_area, buf);
 
         let list_items: Vec<ListItem> = self
             .items
