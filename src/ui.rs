@@ -90,8 +90,8 @@ impl App {
     fn handle_key(&mut self, key: KeyEvent) {
         if self.theme_picker.is_open {
             match self.theme_picker.handle_key(key) {
-                PickerAction::Selected(tname) => {
-                    self.theme = Theme::new(tname.parse::<ThemeName>().unwrap());
+                PickerAction::Selected(th) => {
+                    self.theme = Theme::new(th.name);
                     self.palette = self.theme.palette();
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
@@ -249,7 +249,7 @@ impl App {
                     .bg(palette.selection)
                     .add_modifier(Modifier::BOLD),
             )
-            .highlight_symbol(">")
+            .highlight_symbol("▶")
             .highlight_spacing(HighlightSpacing::Always);
 
         // We need to disambiguate this trait method as both `Widget` and `StatefulWidget` share the

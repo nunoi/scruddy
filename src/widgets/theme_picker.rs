@@ -7,19 +7,19 @@ use ratatui::{
     style::{Modifier, Style},
     widgets::{Block, Borders, Clear, List, ListItem, ListState, StatefulWidget},
 };
-use ratatui_themes::{ThemeName, ThemePalette};
+use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 /// Represents the outcome of a key press inside the picker.
 pub enum PickerAction {
     None,
-    Selected(String),
+    Selected(Theme),
     Cancelled,
 }
 
 /// Generic popup picker supporting any item type that implements `Display`.
 pub struct ThemePicker {
     pub title: String,
-    pub items: Vec<String>,
+    pub items: Vec<Theme>,
     pub list_state: ListState,
     pub is_open: bool,
 }
@@ -33,9 +33,9 @@ impl Default for ThemePicker {
 impl ThemePicker {
     pub fn new() -> Self {
         let mut list_state = ListState::default();
-        let mut tlist = Vec::<String>::with_capacity(32);
-        for theme in ThemeName::all() {
-            tlist.push(theme.slug().to_string());
+        let mut tlist: Vec<Theme> = Vec::<Theme>::with_capacity(32);
+        for tname in ThemeName::all() {
+            tlist.push(Theme::new(*tname));
         }
         list_state.select(Some(0));
         Self {
@@ -86,7 +86,7 @@ impl ThemePicker {
             return;
         }
 
-        let height = (self.items.len() as u16 + 2).min(area.height);
+        let height = (self.items.len() as u16 + 2).min(area.height - 2);
         let popup_area = centered_rect(45, height, area);
 
         // 1. Clear underlying cells directly on the buffer
@@ -103,9 +103,13 @@ impl ThemePicker {
                 Block::default()
                     .title(format!(" {} ", self.title))
                     .borders(Borders::ALL)
-                    .style(Style::default().bg(palette.bg).fg(palette.fg)),
+                    .style(Style::default().bg(palette.bg).fg(palette.muted)),
             )
-            .highlight_style(Style::default().add_modifier(Modifier::REVERSED))
+            .highlight_style(
+                Style::default()
+                    .bg(palette.selection)
+                    .add_modifier(Modifier::BOLD),
+            )
             .highlight_symbol("▶ ");
 
         // 3. Render stateful list directly into the buffer
@@ -134,7 +138,7 @@ impl ThemePicker {
         self.list_state.select(Some(i));
     }
 
-    fn selected_item(&self) -> Option<String> {
+    fn selected_item(&self) -> Option<Theme> {
         self.list_state
             .selected()
             .and_then(|i| self.items.get(i))
