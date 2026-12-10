@@ -218,11 +218,9 @@ impl App {
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new(
-            "Use ↓↑ to move, → to change status, g/G to go top/bottom, +/- to change theme.",
-        )
-        .centered()
-        .render(area, buf);
+        Paragraph::new("↓↑ move   →↵ link/unlink   g/G top/bottom   t theme.")
+            .centered()
+            .render(area, buf);
     }
 
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
