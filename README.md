@@ -27,10 +27,10 @@ dlinks = "/home/user/bin/"
 dscripts = "/home/user/src/bash-scripts/src"
 # maximum depth to read scripts dir
 max_depth = "2"
-# ignore list - use only directory names
-ignore = [ "class/",
-           "legacy/",
-           "samba/"
+# ignore list - gitignore format
+ignore = [ "class/**",
+           "legacy/**",
+           "samba/**"
 ]
 ~~~
 

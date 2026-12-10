@@ -69,7 +69,7 @@ impl FileEngine {
             let p = PathBuf::from(file.path());
             trace!("get_file_list >> file: {}", p.display());
             match self.is_ignored(p.to_str().unwrap()) {
-                Ok(_f) => {
+                Ok(false) => {
                     let fname = p.file_name().unwrap().display().to_string();
                     let fpath = p.parent().unwrap().display().to_string();
                     let fd = FileData {
@@ -79,6 +79,9 @@ impl FileEngine {
                         islinked: self.check_link(&p),
                     };
                     fdata.push(fd);
+                }
+                Ok(true) => {
+                    debug!("get_file_list >> ignoring file {}", p.to_str().unwrap());
                 }
                 Err(e) => panic!("{e}"),
             }
@@ -93,6 +96,14 @@ impl FileEngine {
             depth_a.cmp(&depth_b).then_with(|| a.cmp(b))
         });
         fdata
+    }
+
+    fn is_ignored(&self, fname: &str) -> Result<bool, ignore::Error> {
+        let path = Path::new(fname);
+        Ok(self
+            .gitignore
+            .matched_path_or_any_parents(path, false)
+            .is_ignore())
     }
 
     fn get_tentative_link_file(&self, script: &Path) -> PathBuf {
@@ -160,20 +171,6 @@ impl FileEngine {
                 }
             }
         }
-    }
-
-    fn is_ignored(&self, fname: &str) -> Result<bool, ignore::Error> {
-        let path = Path::new(fname);
-        Ok(self
-            .gitignore
-            .matched_path_or_any_parents(path, false)
-            .is_ignore())
-        // for i in ignore.iter() {
-        //     if fname.contains(i) {
-        //         return true;
-        //     }
-        // }
-        // false
     }
 
     pub fn make_link(target: &Path, lfile: &PathBuf) -> Result<(), String> {
