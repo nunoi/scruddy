@@ -1,12 +1,11 @@
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
-    Frame,
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
     style::{Modifier, Style},
-    widgets::{Block, Borders, Clear, List, ListItem, ListState, StatefulWidget},
+    widgets::{Block, Borders, List, ListItem, ListState, StatefulWidget},
 };
-use ratatui_themes::ThemeName;
+use ratatui_themes::{ThemeName, ThemePalette};
 
 /// Represents the outcome of a key press inside the picker.
 pub enum PickerAction {
@@ -34,7 +33,7 @@ impl ThemePicker {
         let mut list_state = ListState::default();
         let mut tlist = Vec::<String>::with_capacity(32);
         for theme in ThemeName::all() {
-            tlist.push(theme.display_name().to_string());
+            tlist.push(theme.slug().to_string());
         }
         list_state.select(Some(0));
         Self {
@@ -80,7 +79,7 @@ impl ThemePicker {
         }
     }
 
-    pub fn render(&mut self, area: Rect, buf: &mut Buffer) {
+    pub fn render(&mut self, area: Rect, buf: &mut Buffer, palette: ThemePalette) {
         if !self.is_open {
             return;
         }
@@ -101,7 +100,8 @@ impl ThemePicker {
             .block(
                 Block::default()
                     .title(format!(" {} ", self.title))
-                    .borders(Borders::ALL),
+                    .borders(Borders::ALL)
+                    .style(Style::default().bg(palette.bg).fg(palette.fg)),
             )
             .highlight_style(Style::default().add_modifier(Modifier::REVERSED))
             .highlight_symbol("▶ ");

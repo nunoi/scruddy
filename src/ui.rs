@@ -112,20 +112,6 @@ impl App {
         }
     }
 
-    fn theme_next(&mut self) {
-        self.show_theme = true;
-        let current = self.theme.name;
-        self.theme = Theme::new(current.next());
-        self.palette = self.theme.palette();
-    }
-
-    fn theme_prev(&mut self) {
-        self.show_theme = true;
-        let current = self.theme.name;
-        self.theme = Theme::new(current.prev());
-        self.palette = self.theme.palette();
-    }
-
     fn select_next(&mut self) {
         if self.file_list.items.is_empty() {
             return;
@@ -214,7 +200,7 @@ impl Widget for &mut App {
         self.render_footer(footer_area, buf);
         self.render_list(list_area, buf);
         self.render_selected_item(item_area, buf);
-        self.theme_picker.render(area, buf);
+        self.theme_picker.render(area, buf, self.theme.palette());
     }
 }
 
