@@ -73,7 +73,7 @@ impl ThemePicker {
                     PickerAction::Cancelled
                 }
             }
-            KeyCode::Esc | KeyCode::Char('q') => {
+            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('t') => {
                 self.close();
                 PickerAction::Cancelled
             }
