@@ -6,7 +6,7 @@ use std::path::Path;
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style, Stylize};
+use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
@@ -218,9 +218,32 @@ impl App {
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new("↓↑ move   →↵ toggle link   g/G top/bottom   t theme.")
-            .centered()
-            .render(area, buf);
+        let status = self.build_status_bar(&[
+            ("↓↑", "move"),
+            ("→↵", "toggle link"),
+            ("gG", "top/bottom"),
+            ("t", "theme"),
+            ("q", "quit"),
+        ]);
+        Paragraph::new(status).centered().render(area, buf);
+    }
+
+    fn build_status_bar<'a>(&self, bindings: &'a [(&'a str, &'a str)]) -> Line<'a> {
+        let key_style = Style::new().fg(self.palette.accent).bold();
+        let action_style = Style::new().fg(self.palette.fg);
+        let sep_style = Style::new().fg(self.palette.muted);
+
+        let mut spans = Vec::new();
+
+        for (i, (key, action)) in bindings.iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::styled(" │ ", sep_style));
+            }
+            spans.push(Span::styled(format!(" {key} "), key_style));
+            spans.push(Span::styled(format!(" {action}"), action_style));
+        }
+
+        Line::from(spans)
     }
 
     fn render_list(&mut self, area: Rect, buf: &mut Buffer) {
