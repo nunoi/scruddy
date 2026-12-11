@@ -1,4 +1,4 @@
-use crossterm::terminal;
+use crossterm::terminal::{self, is_raw_mode_enabled};
 use log::{debug, error, trace};
 use std::error::Error;
 use std::path::Path;
@@ -259,7 +259,7 @@ impl App {
             .file_list
             .items
             .iter()
-            .map(|file_item| from(palette, file_item, self.conf.dlinks.clone()))
+            .map(|file_item| from(palette, file_item))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
@@ -382,7 +382,7 @@ impl App {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData, _dest: String) -> ListItem<'_> {
+fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
     let symbol = match value.islinked {
         LinkStatus::LINKED => "   ✓ ",
         LinkStatus::NOTLINKED => "   ☐ ",
@@ -404,13 +404,21 @@ fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_th
 }
 
 pub fn pretty_print(feng: FileEngine) {
+    let palette = Theme::new(conf::get().theme.parse::<ThemeName>().unwrap()).palette();
     for file in feng.get_file_list() {
-        let (status_str, origin_str) = match file.islinked {
-            LinkStatus::ERRFILE | LinkStatus::ERRLINK => {
-                ("✗ ".to_string(), "[UNLINKABLE]".to_string())
-            }
-            LinkStatus::NOTLINKED => ("☐ ".to_string(), "[NO LINK]".to_string()),
+        let (outcolor, status_str, origin_str) = match file.islinked {
+            LinkStatus::ERRFILE | LinkStatus::ERRLINK => (
+                to_crossterm_color(palette.error),
+                "✗ ".to_string(),
+                "[UNLINKABLE]".to_string(),
+            ),
+            LinkStatus::NOTLINKED => (
+                to_crossterm_color(palette.fg),
+                "☐ ".to_string(),
+                "[NO LINK]".to_string(),
+            ),
             LinkStatus::LINKED => (
+                to_crossterm_color(palette.success),
                 "✓ ".to_string(),
                 feng.get_actual_link_filename(&file.path_buf),
             ),
@@ -419,7 +427,7 @@ pub fn pretty_print(feng: FileEngine) {
         let target_str = file.path_buf.display().to_string();
         let mut txt = status_str + &origin_str + &symbol_str + &target_str;
         txt = truncate_paths(&feng.conf.dscripts, &feng.conf.dlinks, txt);
-        println!("{}", txt);
+        println!("{}", txt.with(outcolor));
     }
 }
 
@@ -439,4 +447,25 @@ fn get_columns() -> u16 {
         cols = columns;
     }
     cols
+}
+
+use crossterm::style::{Color as CrosstermColor, Stylize as CrosstermStylize};
+use ratatui::style::Color as RatatuiColor;
+// Helper to convert Ratatui's Color to Crossterm's Color
+fn to_crossterm_color(color: RatatuiColor) -> CrosstermColor {
+    match color {
+        RatatuiColor::Rgb(r, g, b) => CrosstermColor::Rgb { r, g, b },
+        RatatuiColor::Indexed(i) => CrosstermColor::AnsiValue(i),
+        RatatuiColor::Red => CrosstermColor::DarkRed,
+        RatatuiColor::Green => CrosstermColor::DarkGreen,
+        RatatuiColor::Yellow => CrosstermColor::DarkYellow,
+        RatatuiColor::Blue => CrosstermColor::DarkBlue,
+        RatatuiColor::Magenta => CrosstermColor::DarkMagenta,
+        RatatuiColor::Cyan => CrosstermColor::DarkCyan,
+        _ => CrosstermColor::Reset,
+    }
+}
+
+fn in_tui_mode() -> bool {
+    is_raw_mode_enabled().unwrap_or(false)
 }
