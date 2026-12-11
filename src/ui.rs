@@ -1,12 +1,14 @@
+use crossterm::style::StyledContent;
 use crossterm::terminal::{self, is_raw_mode_enabled};
 use log::{debug, error, trace};
+use ratatui::backend::IntoCrossterm;
 use std::error::Error;
 use std::path::Path;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style, Stylize};
+use ratatui::style::{Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, HighlightSpacing, List, ListItem, ListState, Padding, Paragraph,
@@ -15,10 +17,10 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::APPNAME;
 use crate::conf::{self, AppConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
+use crate::{APPNAME, fileengine};
 
 const MINCOLS: u16 = 70;
 const MINROWS: u16 = 12;
@@ -259,7 +261,7 @@ impl App {
             .file_list
             .items
             .iter()
-            .map(|file_item| from(palette, file_item))
+            .map(|file_item| from(palette, file_item).0)
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
@@ -322,13 +324,13 @@ impl App {
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        let tmp = self.fengine.get_actual_link_filename(&item.path_buf);
+        let tmp = fileengine::get_actual_link_filename(&item.path_buf);
         if !tmp.is_empty() {
             ldirtxt.push_span(tmp);
         }
         debug!("get_info >> item: {:?}", item);
         let mut lines = vec![ldirtxt, sdirtxt];
-        let mut s = self.fengine.get_actual_link_filename(&item.path_buf);
+        let mut s = fileengine::get_actual_link_filename(&item.path_buf);
         let (txt, color) = match item.islinked {
             LinkStatus::LINKED => {
                 s.push_str(" -> ");
@@ -342,10 +344,7 @@ impl App {
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
-                let t = self
-                    .fengine
-                    .get_actual_link_target_filename(&item.path_buf)
-                    .unwrap();
+                let t = fileengine::get_actual_link_target_filename(&item.path_buf).unwrap();
                 s.push_str(" -> ");
                 s.push_str(&t);
                 let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
@@ -382,17 +381,29 @@ impl App {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, value: &FileData) -> ListItem<'_> {
-    let symbol = match value.islinked {
-        LinkStatus::LINKED => "   ✓ ",
-        LinkStatus::NOTLINKED => "   ☐ ",
-        _ => "   ✗ ",
+fn from<'a>(palette: ThemePalette, file: &'a FileData) -> (ListItem<'a>, Line<'a>) {
+    let (status_str, origin_str) = match file.islinked {
+        LinkStatus::NOTLINKED => ("  ☐ ".to_string(), "[NO LINK]".to_string()),
+        LinkStatus::LINKED => (
+            "  ✓ ".to_string(),
+            fileengine::get_actual_link_filename(&file.path_buf),
+        ),
+        _ => ("  ✗ ".to_string(), "[UNLINKABLE]".to_string()),
     };
+    let symbol_str = " -> ".to_string();
+    let target_str = file.path_buf.display().to_string();
+    let mut txt: String;
+    if in_tui_mode() {
+        txt = status_str + &target_str;
+    } else {
+        txt = status_str + &origin_str + &symbol_str + &target_str;
+    }
+    txt = truncate_paths(&conf::get().dscripts, &conf::get().dlinks, txt);
     let line = Line::styled(
-        format!("{} {}", symbol, value.path_buf.display()),
-        Style::default().fg(get_item_fg_color(palette, &value.islinked)),
+        txt,
+        Style::default().fg(get_item_fg_color(palette, &file.islinked)),
     );
-    ListItem::new(line)
+    (ListItem::new(line.clone()), line)
 }
 
 fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_themes::Color {
@@ -405,29 +416,13 @@ fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_th
 
 pub fn pretty_print(feng: FileEngine) {
     let palette = Theme::new(conf::get().theme.parse::<ThemeName>().unwrap()).palette();
-    for file in feng.get_file_list() {
-        let (outcolor, status_str, origin_str) = match file.islinked {
-            LinkStatus::ERRFILE | LinkStatus::ERRLINK => (
-                to_crossterm_color(palette.error),
-                "✗ ".to_string(),
-                "[UNLINKABLE]".to_string(),
-            ),
-            LinkStatus::NOTLINKED => (
-                to_crossterm_color(palette.fg),
-                "☐ ".to_string(),
-                "[NO LINK]".to_string(),
-            ),
-            LinkStatus::LINKED => (
-                to_crossterm_color(palette.success),
-                "✓ ".to_string(),
-                feng.get_actual_link_filename(&file.path_buf),
-            ),
-        };
-        let symbol_str = " -> ".to_string();
-        let target_str = file.path_buf.display().to_string();
-        let mut txt = status_str + &origin_str + &symbol_str + &target_str;
-        txt = truncate_paths(&feng.conf.dscripts, &feng.conf.dlinks, txt);
-        println!("{}", txt.with(outcolor));
+    let fdata = feng.get_file_list();
+    let items: Vec<Line> = fdata
+        .iter()
+        .map(|file_item| from(palette, file_item).1)
+        .collect();
+    for line in &items {
+        println_styled_line(line);
     }
 }
 
@@ -449,21 +444,15 @@ fn get_columns() -> u16 {
     cols
 }
 
-use crossterm::style::{Color as CrosstermColor, Stylize as CrosstermStylize};
-use ratatui::style::Color as RatatuiColor;
-// Helper to convert Ratatui's Color to Crossterm's Color
-fn to_crossterm_color(color: RatatuiColor) -> CrosstermColor {
-    match color {
-        RatatuiColor::Rgb(r, g, b) => CrosstermColor::Rgb { r, g, b },
-        RatatuiColor::Indexed(i) => CrosstermColor::AnsiValue(i),
-        RatatuiColor::Red => CrosstermColor::DarkRed,
-        RatatuiColor::Green => CrosstermColor::DarkGreen,
-        RatatuiColor::Yellow => CrosstermColor::DarkYellow,
-        RatatuiColor::Blue => CrosstermColor::DarkBlue,
-        RatatuiColor::Magenta => CrosstermColor::DarkMagenta,
-        RatatuiColor::Cyan => CrosstermColor::DarkCyan,
-        _ => CrosstermColor::Reset,
+fn println_styled_line(line: &Line) {
+    for span in &line.spans {
+        // Combine line-level styling with span-level styling
+        let style = line.style.patch(span.style);
+        // Convert ratatui::style::Style directly to crossterm::style::ContentStyle
+        let ct_style = style.into_crossterm();
+        print!("{}", StyledContent::new(ct_style, &span.content));
     }
+    println!();
 }
 
 fn in_tui_mode() -> bool {

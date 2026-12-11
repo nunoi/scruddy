@@ -106,39 +106,8 @@ impl FileEngine {
             .is_ignore())
     }
 
-    fn get_tentative_link_file(&self, script: &Path) -> PathBuf {
-        let sname = script.file_name().unwrap().display().to_string();
-        Path::new(&self.conf.dlinks).join(&sname)
-    }
-
-    fn get_actual_link_file(&self, script: &Path) -> Option<PathBuf> {
-        let l = self.get_tentative_link_file(script);
-        match l.try_exists() {
-            Ok(_lnk) => Some(l),
-            Err(_e) => None,
-        }
-    }
-
-    pub fn get_actual_link_filename(&self, script: &Path) -> String {
-        match self.get_actual_link_file(script) {
-            Some(f) => f.display().to_string(),
-            None => "".to_string(),
-        }
-    }
-
-    pub fn get_actual_link_target_filename(&self, script: &Path) -> Option<String> {
-        if let Some(lnk) = self.get_actual_link_file(script) {
-            match fs::read_link(lnk) {
-                Ok(lt) => Some(lt.display().to_string()),
-                Err(_e) => None,
-            }
-        } else {
-            None
-        }
-    }
-
     pub fn check_link(&self, script: &PathBuf) -> LinkStatus {
-        let link_file = self.get_tentative_link_file(script);
+        let link_file = get_tentative_link_file(script);
         debug!(
             "check_link >> checking for link with filename: {:?}",
             link_file
@@ -201,6 +170,36 @@ impl FileEngine {
     }
 }
 
+fn get_tentative_link_file(script: &Path) -> PathBuf {
+    let sname = script.file_name().unwrap().display().to_string();
+    Path::new(&conf::get().dlinks).join(&sname)
+}
+
+fn get_actual_link_file(script: &Path) -> Option<PathBuf> {
+    let l = get_tentative_link_file(script);
+    match l.try_exists() {
+        Ok(_lnk) => Some(l),
+        Err(_e) => None,
+    }
+}
+
+pub fn get_actual_link_filename(script: &Path) -> String {
+    match get_actual_link_file(script) {
+        Some(f) => f.display().to_string(),
+        None => "".to_string(),
+    }
+}
+
+pub fn get_actual_link_target_filename(script: &Path) -> Option<String> {
+    if let Some(lnk) = get_actual_link_file(script) {
+        match fs::read_link(lnk) {
+            Ok(lt) => Some(lt.display().to_string()),
+            Err(_e) => None,
+        }
+    } else {
+        None
+    }
+}
 /*
 
 #[cfg(test)]
