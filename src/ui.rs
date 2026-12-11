@@ -261,7 +261,7 @@ impl App {
             .file_list
             .items
             .iter()
-            .map(|file_item| ListItem::new(from(file_item)))
+            .map(|file_item| ListItem::new(from(self.palette, file_item)))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
@@ -381,8 +381,7 @@ impl App {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(file: &FileData) -> Line<'_> {
-    let palette = get_palette();
+fn from(palette: ThemePalette, file: &FileData) -> Line<'_> {
     let (color, status_str, origin_str) = match file.islinked {
         LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK]".to_string()),
         LinkStatus::LINKED => (
@@ -410,7 +409,10 @@ fn from(file: &FileData) -> Line<'_> {
 
 pub fn pretty_print(feng: FileEngine) {
     let fdata = feng.get_file_list();
-    let items: Vec<Line> = fdata.iter().map(|file_item| from(file_item)).collect();
+    let items: Vec<Line> = fdata
+        .iter()
+        .map(|file_item| from(get_palette(), file_item))
+        .collect();
     for line in &items {
         println_styled_line(line);
     }
