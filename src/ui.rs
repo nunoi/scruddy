@@ -2,7 +2,6 @@ use crossterm::style::StyledContent;
 use crossterm::terminal::{self, is_raw_mode_enabled};
 use log::{debug, error, trace};
 use ratatui::backend::IntoCrossterm;
-use ratatui::style::palette::tailwind::Palette;
 use std::error::Error;
 use std::path::Path;
 
@@ -18,7 +17,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::{self, AppConf, get};
+use crate::conf::{self, AppConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
