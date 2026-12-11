@@ -2,6 +2,7 @@ use crossterm::style::StyledContent;
 use crossterm::terminal::{self, is_raw_mode_enabled};
 use log::{debug, error, trace};
 use ratatui::backend::IntoCrossterm;
+use ratatui::style::palette::tailwind::Palette;
 use std::error::Error;
 use std::path::Path;
 
@@ -17,7 +18,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::{self, AppConf};
+use crate::conf::{self, AppConf, get};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
@@ -261,7 +262,7 @@ impl App {
             .file_list
             .items
             .iter()
-            .map(|file_item| from(palette, file_item).0)
+            .map(|file_item| ListItem::new(from(file_item)))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
@@ -381,46 +382,36 @@ impl App {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from<'a>(palette: ThemePalette, file: &'a FileData) -> (ListItem<'a>, Line<'a>) {
-    let (status_str, origin_str) = match file.islinked {
-        LinkStatus::NOTLINKED => ("  ☐ ".to_string(), "[NO LINK]".to_string()),
+fn from(file: &FileData) -> Line<'_> {
+    let palette = get_palette();
+    let (color, status_str, origin_str) = match file.islinked {
+        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK]".to_string()),
         LinkStatus::LINKED => (
+            palette.success,
             "  ✓ ".to_string(),
             fileengine::get_actual_link_filename(&file.path_buf),
         ),
-        _ => ("  ✗ ".to_string(), "[UNLINKABLE]".to_string()),
+        _ => (
+            palette.error,
+            "  ✗ ".to_string(),
+            "[UNLINKABLE]".to_string(),
+        ),
     };
-    let symbol_str = " -> ".to_string();
+    let arrow_str = " -> ".to_string();
     let target_str = file.path_buf.display().to_string();
     let mut txt: String;
     if in_tui_mode() {
         txt = status_str + &target_str;
     } else {
-        txt = status_str + &origin_str + &symbol_str + &target_str;
+        txt = status_str + &origin_str + &arrow_str + &target_str;
     }
     txt = truncate_paths(&conf::get().dscripts, &conf::get().dlinks, txt);
-    let line = Line::styled(
-        txt,
-        Style::default().fg(get_item_fg_color(palette, &file.islinked)),
-    );
-    (ListItem::new(line.clone()), line)
-}
-
-fn get_item_fg_color(palette: ThemePalette, islinked: &LinkStatus) -> ratatui_themes::Color {
-    match islinked {
-        LinkStatus::LINKED => palette.success,
-        LinkStatus::NOTLINKED => palette.fg,
-        _ => palette.error,
-    }
+    Line::styled(txt, Style::default().fg(color))
 }
 
 pub fn pretty_print(feng: FileEngine) {
-    let palette = Theme::new(conf::get().theme.parse::<ThemeName>().unwrap()).palette();
     let fdata = feng.get_file_list();
-    let items: Vec<Line> = fdata
-        .iter()
-        .map(|file_item| from(palette, file_item).1)
-        .collect();
+    let items: Vec<Line> = fdata.iter().map(|file_item| from(file_item)).collect();
     for line in &items {
         println_styled_line(line);
     }
@@ -457,4 +448,8 @@ fn println_styled_line(line: &Line) {
 
 fn in_tui_mode() -> bool {
     is_raw_mode_enabled().unwrap_or(false)
+}
+
+fn get_palette() -> ThemePalette {
+    Theme::new(conf::get().theme.parse::<ThemeName>().unwrap()).palette()
 }
