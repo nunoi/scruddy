@@ -218,7 +218,7 @@ impl App {
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new("↓↑ move   →↵ link/unlink   g/G top/bottom   t theme.")
+        Paragraph::new("↓↑ move   →↵ toggle link   g/G top/bottom   t theme.")
             .centered()
             .render(area, buf);
     }
