@@ -17,7 +17,7 @@ use ratatui::widgets::{
 use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
-use crate::conf::{self, AppConf};
+use crate::conf::{self, RuntimeConf};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
@@ -28,7 +28,7 @@ const MINROWS: u16 = 12;
 // static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
 
 pub struct App {
-    conf: AppConf,
+    conf: RuntimeConf,
     fengine: FileEngine,
     should_exit: bool,
     show_theme: bool,
@@ -52,7 +52,7 @@ impl Default for App {
 
 impl App {
     pub fn new() -> App {
-        let tname = conf::get().theme.clone();
+        let tname = conf::get().inner.theme.clone();
         let feng = FileEngine::new();
         Self {
             conf: conf::get().clone(),
@@ -163,7 +163,7 @@ impl App {
             match status {
                 LinkStatus::LINKED => {
                     let lfile =
-                        Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
+                        Path::new(&self.conf.inner.dlinks).join(&self.file_list.items[i].filename);
                     match FileEngine::remove_link(&lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
@@ -171,7 +171,7 @@ impl App {
                 }
                 LinkStatus::NOTLINKED => {
                     let lfile =
-                        Path::new(&self.conf.dlinks).join(&self.file_list.items[i].filename);
+                        Path::new(&self.conf.inner.dlinks).join(&self.file_list.items[i].filename);
                     match FileEngine::make_link(&self.file_list.items[i].path_buf, &lfile) {
                         Ok(()) => (),
                         Err(e) => self.error_message = Some(e),
@@ -335,19 +335,19 @@ impl App {
             LinkStatus::LINKED => {
                 s.push_str(" -> ");
                 s.push_str(&script_file);
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
                 (st, palette.success)
             }
             LinkStatus::ERRFILE => {
                 s.push_str(" is a regular file");
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
                 let t = fileengine::get_actual_link_target_filename(&item.path_buf).unwrap();
                 s.push_str(" -> ");
                 s.push_str(&t);
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
@@ -403,7 +403,7 @@ fn from(palette: ThemePalette, file: &FileData) -> Line<'_> {
     } else {
         txt = status_str + &origin_str + &arrow_str + &target_str;
     }
-    txt = truncate_paths(&conf::get().dscripts, &conf::get().dlinks, txt);
+    txt = truncate_paths(&conf::get().inner.dscripts, &conf::get().inner.dlinks, txt);
     Line::styled(txt, Style::default().fg(color))
 }
 
@@ -452,5 +452,5 @@ fn in_tui_mode() -> bool {
 }
 
 fn get_palette() -> ThemePalette {
-    Theme::new(conf::get().theme.parse::<ThemeName>().unwrap()).palette()
+    Theme::new(conf::get().inner.theme.parse::<ThemeName>().unwrap()).palette()
 }

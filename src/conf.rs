@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::OnceLock};
+use std::{
+    path::PathBuf,
+    sync::{OnceLock, RwLock},
+};
 
 use clapfig::{Clapfig, Schema};
 use serde::{Deserialize, Serialize};
@@ -24,27 +27,81 @@ pub struct AppConf {
     pub ignore: Vec<String>,
 }
 
-static CONF: OnceLock<AppConf> = OnceLock::new();
+#[derive(Debug, Deserialize, Serialize)]
+pub struct RuntimeConf {
+    pub inner: AppConf,
+    pub current_theme: RwLock<String>,
+}
+
+static CONF: OnceLock<RuntimeConf> = OnceLock::new();
+
+impl Clone for RuntimeConf {
+    fn clone(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            // Read the current string value and wrap it in a brand-new RwLock
+            current_theme: RwLock::new(self.current_theme.read().unwrap().clone()),
+        }
+    }
+}
+
+impl RuntimeConf {
+    pub fn global() -> &'static RuntimeConf {
+        CONF.get_or_init(|| {
+            let loaded = Clapfig::typed::<AppConf>()
+                .app_name("your_app_name")
+                .load()
+                .expect("Failed to load configuration");
+
+            let initial_theme = loaded.theme.clone();
+
+            RuntimeConf {
+                inner: loaded,
+                current_theme: RwLock::new(initial_theme),
+            }
+        })
+    }
+
+    /// Read the current mutable theme
+    pub fn theme(&self) -> String {
+        self.current_theme.read().unwrap().clone()
+    }
+
+    /// Update the theme at runtime
+    pub fn set_theme(&self, new_theme: impl Into<String>) {
+        let mut theme = self.current_theme.write().unwrap();
+        *theme = new_theme.into();
+    }
+}
 
 /// Access the loaded configuration anywhere in the app.
-pub fn get() -> &'static AppConf {
+pub fn get() -> &'static RuntimeConf {
     CONF.get().expect("Config must be initialized at startup")
 }
 
-pub fn init_config(args: &Arguments) -> Result<&'static AppConf, clapfig::ClapfigError> {
+pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, clapfig::ClapfigError> {
+    // 1. Load into AppConf (which implements Schema)
     let mut cfg = Clapfig::typed::<AppConf>()
         .app_name(APPNAME)
-        .cli_overrides_from(&args)
+        .cli_overrides_from(args)
         .load()?;
 
+    // 2. Expand tildes while `cfg` is still mutable
     cfg.dscripts = PathBuf::from(shellexpand::tilde(&cfg.dscripts).as_ref())
         .to_string_lossy()
         .to_string();
     cfg.dlinks = PathBuf::from(shellexpand::tilde(&cfg.dlinks).as_ref())
         .to_string_lossy()
         .to_string();
-    // let cfg = builder.load()?;
-    Ok(CONF.get_or_init(|| cfg))
+
+    // 3. Wrap into RuntimeConf and store in OnceLock
+    Ok(CONF.get_or_init(|| {
+        let initial_theme = cfg.theme.clone();
+        RuntimeConf {
+            inner: cfg,
+            current_theme: RwLock::new(initial_theme),
+        }
+    }))
 }
 
 pub fn get_config_filename() -> PathBuf {

@@ -11,10 +11,11 @@ use log::error;
 use log::trace;
 use walkdir::WalkDir;
 
+use crate::conf::RuntimeConf;
 use crate::conf::{self, AppConf};
 
 pub struct FileEngine {
-    pub conf: AppConf,
+    pub conf: RuntimeConf,
     gitignore: Gitignore,
 }
 
@@ -49,8 +50,8 @@ impl FileEngine {
     }
 
     fn get_gitignore() -> Gitignore {
-        let mut builder = GitignoreBuilder::new(&conf::get().dscripts);
-        for pattern in &conf::get().ignore {
+        let mut builder = GitignoreBuilder::new(&conf::get().inner.dscripts);
+        for pattern in &conf::get().inner.ignore {
             builder.add_line(None, pattern).unwrap();
         }
         builder.build().unwrap()
@@ -59,8 +60,8 @@ impl FileEngine {
     pub fn get_file_list(&self) -> Vec<FileData> {
         debug!("get_file_list >> getting file list");
         let mut fdata = Vec::with_capacity(64);
-        let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.dscripts)
-            .max_depth(self.conf.max_depth)
+        let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.inner.dscripts)
+            .max_depth(self.conf.inner.max_depth)
             .into_iter()
             .filter_map(|file| file.ok())
             .filter(|file| file.path().is_executable())
@@ -172,7 +173,7 @@ impl FileEngine {
 
 fn get_tentative_link_file(script: &Path) -> PathBuf {
     let sname = script.file_name().unwrap().display().to_string();
-    Path::new(&conf::get().dlinks).join(&sname)
+    Path::new(&conf::get().inner.dlinks).join(&sname)
 }
 
 fn get_actual_link_file(script: &Path) -> Option<PathBuf> {

@@ -71,8 +71,8 @@ fn main() {
         println!("Config file options: {:?}", conf);
         println!("Command line arguments: {:?}", args);
         println!("Current directory: {}", path.display());
-        println!("The scripts directory is {}", conf.dscripts);
-        println!("The links directory is {}", conf.dlinks);
+        println!("The scripts directory is {}", conf.inner.dscripts);
+        println!("The links directory is {}", conf.inner.dlinks);
         exit(0);
     }
     println!("MODE: Ratatui mode.");
