@@ -95,7 +95,7 @@ impl App {
                 PickerAction::Selected(new_theme) => {
                     self.theme = Theme::new(new_theme.name);
                     self.palette = self.theme.palette();
-                    conf::get().set_theme(new_theme.name.to_string());
+                    conf::get().set_theme(new_theme.name.slug().to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
             }
