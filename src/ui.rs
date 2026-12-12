@@ -92,9 +92,10 @@ impl App {
     fn handle_key(&mut self, key: KeyEvent) {
         if self.theme_picker.is_open {
             match self.theme_picker.handle_key(key) {
-                PickerAction::Selected(th) => {
-                    self.theme = Theme::new(th.name);
+                PickerAction::Selected(new_theme) => {
+                    self.theme = Theme::new(new_theme.name);
                     self.palette = self.theme.palette();
+                    conf::get().set_theme(new_theme.name.to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
             }
@@ -261,7 +262,7 @@ impl App {
             .file_list
             .items
             .iter()
-            .map(|file_item| ListItem::new(from(self.palette, file_item)))
+            .map(|file_item| ListItem::new(from(file_item)))
             .collect();
 
         // Create a List from all list items and highlight the currently selected one
@@ -381,7 +382,8 @@ impl App {
 }
 
 // impl From<&FileData> for ListItem<'_> {
-fn from(palette: ThemePalette, file: &FileData) -> Line<'_> {
+fn from(file: &FileData) -> Line<'_> {
+    let palette = get_palette();
     let (color, status_str, origin_str) = match file.islinked {
         LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK]".to_string()),
         LinkStatus::LINKED => (
@@ -409,10 +411,7 @@ fn from(palette: ThemePalette, file: &FileData) -> Line<'_> {
 
 pub fn pretty_print(feng: FileEngine) {
     let fdata = feng.get_file_list();
-    let items: Vec<Line> = fdata
-        .iter()
-        .map(|file_item| from(get_palette(), file_item))
-        .collect();
+    let items: Vec<Line> = fdata.iter().map(|file_item| from(file_item)).collect();
     for line in &items {
         println_styled_line(line);
     }
@@ -452,5 +451,14 @@ fn in_tui_mode() -> bool {
 }
 
 fn get_palette() -> ThemePalette {
-    Theme::new(conf::get().inner.theme.parse::<ThemeName>().unwrap()).palette()
+    Theme::new(
+        conf::get()
+            .current_theme
+            .read()
+            .unwrap()
+            .clone()
+            .parse::<ThemeName>()
+            .unwrap(),
+    )
+    .palette()
 }
