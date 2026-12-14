@@ -1,5 +1,5 @@
 # scruddy
-Script Buddy - Friendly script linking tool
+Script Buddy - Script linking tool
 
 ## Description
 This is a tool with text interactive interface. Its purpose is to 

@@ -225,14 +225,15 @@ impl App {
     }
 
     fn render_header(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new(format!(
-            "{}{}",
-            APPNAME, " - a friendly scruffy script linking buddy"
-        ))
-        .bold()
-        .centered()
-        .fg(self.palette.secondary)
-        .render(area, buf);
+        let title = Line::from(format!("{APPNAME} - script linking buddy"))
+            .bold()
+            .fg(self.palette.secondary);
+
+        Paragraph::new(title).centered().render(area, buf);
+
+        let version = Line::from(env!("CARGO_PKG_VERSION")).fg(self.palette.muted);
+
+        Paragraph::new(version).right_aligned().render(area, buf);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {

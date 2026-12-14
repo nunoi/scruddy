@@ -8,11 +8,7 @@ pub mod ui;
 pub mod widgets;
 
 #[derive(Parser, Default, Debug, Serialize)]
-#[command(
-    author = "egsoft",
-    version,
-    about = "A friendly scruffy script linking buddy"
-)]
+#[command(author = "egsoft", version, about = "Script linking buddy")]
 pub struct Arguments {
     /// directory where scripts are located
     #[arg(long)]
