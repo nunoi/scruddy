@@ -106,8 +106,6 @@ impl App {
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
             KeyCode::Char('t') => self.theme_picker.open(),
-            // KeyCode::Char('+') => self.theme_next(),
-            // KeyCode::Char('-') => self.theme_prev(),
             _ => {}
         }
     }
@@ -116,34 +114,22 @@ impl App {
         if self.file_list.items.is_empty() {
             return;
         }
-
-        let current = self.file_list.state.selected().unwrap_or(0);
-        let mut next = current;
-
-        next = if next >= self.file_list.items.len() - 1 {
-            0
-        } else {
-            next + 1
+        let i = match self.file_list.state.selected() {
+            Some(i) => (i + 1) % self.file_list.items.len(),
+            None => 0,
         };
-
-        self.file_list.state.select(Some(next));
+        self.file_list.state.select(Some(i));
     }
 
     fn select_previous(&mut self) {
         if self.file_list.items.is_empty() {
             return;
         }
-
-        let current = self.file_list.state.selected().unwrap_or(0);
-        let mut previous = current;
-
-        previous = if previous == 0 {
-            self.file_list.items.len() - 1
-        } else {
-            previous - 1
+        let i = match self.file_list.state.selected() {
+            Some(i) => i.checked_sub(1).unwrap_or(self.file_list.items.len() - 1),
+            None => 0,
         };
-
-        self.file_list.state.select(Some(previous));
+        self.file_list.state.select(Some(i));
     }
 
     fn select_first(&mut self) {
