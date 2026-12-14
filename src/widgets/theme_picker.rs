@@ -89,6 +89,8 @@ impl ThemePicker {
         let height = (self.items.len() as u16 + 2).min(area.height - 2);
         let popup_area = centered_rect(45, height, area);
 
+        buf.set_style(area, Style::new().add_modifier(Modifier::DIM));
+
         // 1. Clear underlying cells directly on the buffer
         Clear.render(popup_area, buf);
 
@@ -103,7 +105,7 @@ impl ThemePicker {
                 Block::default()
                     .title(format!(" {} ", self.title))
                     .borders(Borders::ALL)
-                    .style(Style::default().bg(palette.bg).fg(palette.muted)),
+                    .style(Style::default().bg(palette.bg).fg(palette.fg)),
             )
             .highlight_style(
                 Style::default()
