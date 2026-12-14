@@ -1,13 +1,13 @@
 use crossterm::style::StyledContent;
 use crossterm::terminal::{self, is_raw_mode_enabled};
-use log::{debug, error, trace};
+use log::{debug, trace};
 use ratatui::backend::IntoCrossterm;
 use std::error::Error;
 use std::path::Path;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
@@ -22,7 +22,7 @@ use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
 
-const MINCOLS: u16 = 70;
+const MINCOLS: u16 = 80;
 const MINROWS: u16 = 12;
 
 // static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
@@ -71,7 +71,6 @@ impl App {
     }
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
-        self.check_minimum_size();
         while !self.should_exit {
             self.file_list.items = self.fengine.get_file_list();
             terminal.draw(|frame| {
@@ -83,8 +82,6 @@ impl App {
             if let Some(key) = event::read()?.as_key_press_event() {
                 self.handle_key(key);
             }
-            self.check_minimum_size();
-            trace!(">> should_exit: {:?}", self.should_exit);
         }
         Ok(())
     }
@@ -189,6 +186,10 @@ impl App {
 
 impl Widget for &mut App {
     fn render(self, area: Rect, buf: &mut Buffer) {
+        if area.width < MINCOLS || area.height < MINROWS {
+            self.render_size_warning(area, buf);
+            return;
+        }
         let main_layout = Layout::vertical([
             Constraint::Length(1),
             Constraint::Fill(1),
@@ -209,6 +210,34 @@ impl Widget for &mut App {
 
 /// Rendering logic for the app
 impl App {
+    fn render_size_warning(&self, area: Rect, buf: &mut Buffer) {
+        let mut message = vec![Line::from(Span::styled(
+            "Terminal size too small!",
+            Style::default().fg(self.palette.error),
+        ))];
+        message.extend((0..10).map(|_| Line::default().dark_gray()));
+        message.push(Line::from(format!(
+            "Current: {}x{} | Required: {}x{}",
+            area.width, area.height, MINCOLS, MINROWS
+        )));
+
+        let paragraph = Paragraph::new(message)
+            .alignment(Alignment::Center)
+            .wrap(Wrap { trim: true })
+            .block(Block::bordered());
+
+        // Vertically center the warning box
+        let [_, center, _] = Layout::vertical([
+            Constraint::Fill(1),
+            Constraint::Length(14),
+            Constraint::Fill(1),
+        ])
+        .areas(area);
+
+        // Render directly into the mutable buffer
+        paragraph.render(center, buf);
+    }
+
     fn render_header(&self, area: Rect, buf: &mut Buffer) {
         Paragraph::new(format!(
             "{}{}",
@@ -364,20 +393,6 @@ impl App {
             )),
         };
         lines
-    }
-
-    fn check_minimum_size(&mut self) {
-        let mut abort: bool = false;
-        if let Ok((columns, rows)) = terminal::size() {
-            trace!("Terminal size is: {}x{}", columns, rows);
-            if columns < MINCOLS || rows < MINROWS {
-                abort = true;
-            }
-        }
-        if abort {
-            error!("Terminal should be at least {}x{}", MINCOLS, MINROWS);
-            self.should_exit = true;
-        }
     }
 }
 
