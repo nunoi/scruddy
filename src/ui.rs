@@ -4,6 +4,7 @@ use log::{debug, trace};
 use ratatui::backend::IntoCrossterm;
 use std::error::Error;
 use std::path::Path;
+use unicode_width::UnicodeWidthStr;
 
 use crossterm::event::{self, KeyCode, KeyEvent};
 use ratatui::buffer::Buffer;
@@ -75,8 +76,8 @@ impl App {
     }
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
+        self.update_file_list();
         while !self.should_exit {
-            self.update_file_list();
             terminal.draw(|frame| {
                 trace!("> should_exit: {:?}", self.should_exit);
                 let background = Block::default().style(Style::default().bg(self.palette.bg));
@@ -109,6 +110,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
+            KeyCode::Char('r') => self.update_file_list(),
             KeyCode::Char('t') => self.theme_picker.open(),
             _ => {}
         }
@@ -187,17 +189,22 @@ impl App {
 
         let link_path = Path::new(&self.conf.inner.dlinks).join(&item.filename);
 
-        let result = match &item.islinked {
-            LinkStatus::LINKED => FileEngine::remove_link(&link_path),
+        match &item.islinked {
+            LinkStatus::LINKED => match FileEngine::remove_link(&link_path) {
+                Ok(()) => self.update_file_list(),
+                Err(e) => self.error_message = Some(e),
+            },
 
-            LinkStatus::NOTLINKED => FileEngine::make_link(&item.path_buf, &link_path),
+            LinkStatus::NOTLINKED => match FileEngine::make_link(&item.path_buf, &link_path) {
+                Ok(()) => self.update_file_list(),
+                Err(e) => self.error_message = Some(e),
+            },
 
-            _ => Err("Error: file already exists, cannot create link".to_string()),
+            _ => {
+                self.error_message =
+                    Some("Error: file already exists, cannot create link".to_string())
+            }
         };
-
-        if let Err(err) = result {
-            self.error_message = Some(err);
-        }
     }
 }
 
@@ -277,8 +284,9 @@ impl App {
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
         let status = self.build_status_bar(&[
             ("↓↑", "move"),
-            ("→↵", "toggle link"),
+            ("→↵", "(un)link"),
             ("gG", "top/bottom"),
+            ("r", "refresh"),
             ("t", "theme"),
             ("q", "quit"),
         ]);
@@ -296,7 +304,7 @@ impl App {
             if i > 0 {
                 spans.push(Span::styled(" │ ", sep_style));
             }
-            spans.push(Span::styled(format!(" {key} "), key_style));
+            spans.push(Span::styled(format!(" {key}"), key_style));
             spans.push(Span::styled(format!(" {action}"), action_style));
         }
 
@@ -482,13 +490,12 @@ pub fn pretty_print(feng: FileEngine) {
 }
 
 fn truncate_paths(spath: &str, lpath: &str, text: String) -> String {
-    let s = text;
-    if s.len() >= get_columns() as usize {
-        return s
+    if text.width() >= get_columns() as usize {
+        return text
             .replace(spath, "<SCRIPTS_DIR>")
             .replace(lpath, "<LINKS_DIR>");
     }
-    s
+    text
 }
 
 fn get_columns() -> u16 {

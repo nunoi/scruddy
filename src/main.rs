@@ -41,6 +41,9 @@ static APPNAME: &str = env!("CARGO_PKG_NAME");
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Arguments::parse();
 
+    // Logs are only available in debug versions (configured in Cargo.toml)
+    env_logger::init();
+
     // if config file does not exist print sample config and exit
     let config_path = conf::get_config_filename().map_err(std::io::Error::other)?;
 
@@ -50,9 +53,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let runtime_conf = conf::init_config(&args)?;
-
-    // Logs are only available in debug versions (configured in Cargo.toml)
-    env_logger::init();
 
     if args.print {
         let fengine = fileengine::FileEngine::new();

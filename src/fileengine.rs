@@ -113,7 +113,7 @@ impl FileEngine {
             .is_ignore()
     }
 
-    pub fn check_link(&self, script: &PathBuf) -> LinkStatus {
+    pub fn check_link(&self, script: &Path) -> LinkStatus {
         let link_file = get_tentative_link_file(script);
         debug!(
             "check_link >> checking for link with filename: {:?}",
