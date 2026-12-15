@@ -16,6 +16,7 @@ ratatui = "0.30.2"
 ratatui-themes = "0.4.0"
 serde = { version = "1.0.229", features = ["derive"] }
 shellexpand = "3.1.2"
+thiserror = "2.0.21"
 toml = "1.2.1"
 unicode-width = "0.2.3"
 walkdir = "2.5.0"

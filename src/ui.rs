@@ -35,7 +35,6 @@ pub struct App {
     error_message: Option<String>,
     file_list: FileList,
     theme: Theme,
-    palette: ThemePalette,
     theme_picker: ThemePicker,
 }
 
@@ -65,7 +64,6 @@ impl App {
             should_exit: false,
             error_message: None,
             theme: Theme::new(theme_name),
-            palette: theme_name.palette(),
             file_list: FileList {
                 items: Vec::new(),
                 state: ListState::default(),
@@ -80,7 +78,8 @@ impl App {
         while !self.should_exit {
             terminal.draw(|frame| {
                 trace!("> should_exit: {:?}", self.should_exit);
-                let background = Block::default().style(Style::default().bg(self.palette.bg));
+                let background =
+                    Block::default().style(Style::default().bg(self.theme.palette().bg));
                 frame.render_widget(background, frame.area());
                 frame.render_widget(&mut self, frame.area())
             })?;
@@ -96,7 +95,7 @@ impl App {
             match self.theme_picker.handle_key(key) {
                 PickerAction::Selected(new_theme) => {
                     self.theme = Theme::new(new_theme.name);
-                    self.palette = self.theme.palette();
+                    // self.theme.palette() = self.theme.palette();
                     self.conf.set_theme(new_theme.name.slug().to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
@@ -117,6 +116,7 @@ impl App {
     }
 
     fn update_file_list(&mut self) {
+        self.error_message = None;
         let selected_path = self
             .file_list
             .state
@@ -166,12 +166,16 @@ impl App {
 
     fn select_first(&mut self) {
         self.error_message = None;
-        self.file_list.state.select_first();
+        if !self.file_list.items.is_empty() {
+            self.file_list.state.select_first();
+        }
     }
 
     fn select_last(&mut self) {
         self.error_message = None;
-        self.file_list.state.select_last();
+        if !self.file_list.items.is_empty() {
+            self.file_list.state.select_last();
+        }
     }
 
     /// Make symlink to script or delete symlink if already linked
@@ -237,7 +241,7 @@ impl App {
     fn render_size_warning(&self, area: Rect, buf: &mut Buffer) {
         let mut message = vec![Line::from(Span::styled(
             "Terminal size too small!",
-            Style::default().fg(self.palette.error),
+            Style::default().fg(self.theme.palette().error),
         ))];
         message.extend((0..10).map(|_| Line::default().dark_gray()));
         message.push(Line::from(format!(
@@ -272,11 +276,11 @@ impl App {
 
         let title = Line::from(format!("{APPNAME} - script linking buddy"))
             .bold()
-            .fg(self.palette.secondary);
+            .fg(self.theme.palette().secondary);
 
         Paragraph::new(title).centered().render(title_area, buf);
 
-        Paragraph::new(Line::from(version).fg(self.palette.muted))
+        Paragraph::new(Line::from(version).fg(self.theme.palette().muted))
             .right_aligned()
             .render(version_area, buf);
     }
@@ -294,9 +298,10 @@ impl App {
     }
 
     fn build_status_bar<'a>(&self, bindings: &'a [(&'a str, &'a str)]) -> Line<'a> {
-        let key_style = Style::new().fg(self.palette.accent).bold();
-        let action_style = Style::new().fg(self.palette.fg);
-        let sep_style = Style::new().fg(self.palette.muted);
+        let palette = self.theme.palette();
+        let key_style = Style::new().fg(palette.accent).bold();
+        let action_style = Style::new().fg(palette.fg);
+        let sep_style = Style::new().fg(palette.muted);
 
         let mut spans = Vec::new();
 
@@ -378,6 +383,7 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
+        let palette = self.theme.palette();
         let script_file = item.path_buf.display().to_string();
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
@@ -394,12 +400,12 @@ impl App {
                 s.push_str(" -> ");
                 s.push_str(&script_file);
                 let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
-                (st, self.palette.success)
+                (st, palette.success)
             }
             LinkStatus::ERRFILE => {
                 s.push_str(" is a regular file");
                 let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
-                (st, self.palette.error)
+                (st, palette.error)
             }
             LinkStatus::ERRLINK => {
                 let target = match fileengine::get_actual_link_target_filename(&item.path_buf) {
@@ -409,13 +415,13 @@ impl App {
                 s.push_str(" -> ");
                 s.push_str(&target);
                 let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
-                (st, self.palette.error)
+                (st, palette.error)
             }
-            LinkStatus::NOTLINKED => ("".to_string(), self.palette.bg),
+            LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
         };
         lines.push(Line::from(vec![Span::styled(
             txt,
-            Style::default().bg(color).fg(self.palette.bg),
+            Style::default().bg(color).fg(palette.bg),
         )]));
         lines
     }
@@ -427,7 +433,7 @@ impl App {
             file,
             &self.conf.inner.dscripts,
             &self.conf.inner.dlinks,
-            self.palette,
+            self.theme.palette(),
         )
     }
 }

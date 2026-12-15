@@ -63,30 +63,85 @@ impl RuntimeConf {
     }
 }
 
+impl AppConf {
+    pub fn validate(&self) -> Result<(), ConfigValidationError> {
+        if self.max_depth == 0 {
+            return Err(ConfigValidationError::InvalidMaxDepth);
+        }
+
+        if self.dscripts.trim().is_empty() {
+            return Err(ConfigValidationError::EmptyScriptsDirectory);
+        }
+
+        if self.dlinks.trim().is_empty() {
+            return Err(ConfigValidationError::EmptyLinksDirectory);
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("Failed to load configuration: {0}")]
+    Load(#[from] clapfig::ClapfigError),
+
+    #[error(transparent)]
+    Validation(#[from] ConfigValidationError),
+
+    #[error("Failed to expand path '{path}': {source}")]
+    PathExpansion {
+        path: String,
+        source: shellexpand::LookupError<std::env::VarError>,
+    },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigValidationError {
+    #[error("max_depth must be greater than zero")]
+    InvalidMaxDepth,
+
+    #[error("scripts directory cannot be empty")]
+    EmptyScriptsDirectory,
+
+    #[error("links directory cannot be empty")]
+    EmptyLinksDirectory,
+
+    #[error("unsupported theme: {0}")]
+    InvalidTheme(String),
+}
+
 /// Access the loaded configuration anywhere in the app.
 pub fn get() -> &'static RuntimeConf {
     CONF.get().expect("Config must be initialized at startup")
 }
 
-fn load_app_config(args: &Arguments) -> Result<AppConf, clapfig::ClapfigError> {
+fn load_app_config(args: &Arguments) -> Result<AppConf, ConfigError> {
     let mut cfg = Clapfig::typed::<AppConf>()
         .app_name(APPNAME)
         .cli_overrides_from(args)
         .load()?;
 
-    expand_config_paths(&mut cfg);
+    expand_config_paths(&mut cfg)?;
+
+    cfg.validate()?;
 
     Ok(cfg)
 }
 
-fn expand_config_paths(cfg: &mut AppConf) {
-    cfg.dscripts = expand_path(&cfg.dscripts);
-    cfg.dlinks = expand_path(&cfg.dlinks);
+fn expand_config_paths(cfg: &mut AppConf) -> Result<(), ConfigError> {
+    cfg.dscripts = expand_path(&cfg.dscripts)?;
+    cfg.dlinks = expand_path(&cfg.dlinks)?;
 
-    cfg.ignore = cfg.ignore.iter().map(|path| expand_path(path)).collect();
+    cfg.ignore = cfg
+        .ignore
+        .iter()
+        .map(|path| expand_path(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(())
 }
 
-pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, clapfig::ClapfigError> {
+pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, ConfigError> {
     // Configuration is initialized only once.
     if let Some(conf) = CONF.get() {
         return Ok(conf);
@@ -114,8 +169,13 @@ pub fn get_config_filename() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn expand_path(path: &str) -> String {
-    shellexpand::tilde(path).into_owned()
+fn expand_path(path: &str) -> Result<String, ConfigError> {
+    shellexpand::full(path)
+        .map(|s| s.into_owned())
+        .map_err(|source| ConfigError::PathExpansion {
+            path: path.to_string(),
+            source,
+        })
 }
 
 fn get_app_config_path() -> Result<PathBuf, String> {
@@ -126,13 +186,13 @@ fn get_app_config_path() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn load_sample_config() -> Result<AppConf, clapfig::ClapfigError> {
+fn load_sample_config() -> Result<AppConf, ConfigError> {
     let mut cfg = Clapfig::typed::<AppConf>()
         .app_name(APPNAME)
         .layer_order(vec![clapfig::Layer::Cli])
         .load()?;
 
-    expand_config_paths(&mut cfg);
+    expand_config_paths(&mut cfg)?;
 
     Ok(cfg)
 }
@@ -211,33 +271,6 @@ mod tests {
         );
     }
 
-    /*
-    #[test]
-    fn test_cli_overrides() {
-        let cli = Arguments::try_parse_from([
-            "scruddy",
-            "--dscripts",
-            "/home/user/scripts_dir",
-            "--dlinks",
-            "/home/user/bin",
-            "--theme",
-            "CatppuccinMocha",
-            "--max-depth",
-            "2",
-            "--ignore",
-            "/some/dir/ignored1, /some/dir/ignored2",
-        ])
-        .unwrap();
-        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
-        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
-        let conf: AppConf = builder.cli_overrides_from(&cli).load().unwrap();
-        assert_eq!(conf.dscripts, "/home/user/scripts_dir");
-        assert_eq!(conf.dlinks, "/home/user/bin");
-        assert_eq!(conf.theme, "CatppuccinMocha");
-        assert_eq!(conf.max_depth, 2);
-        assert_eq!(conf.ignore, vec!["/some/dir/ignored1, /some/dir/ignored2"]);
-    } */
-
     #[test]
     fn test_runtime_theme() {
         let conf = create_test_config();
@@ -314,14 +347,14 @@ mod tests {
 
     #[test]
     fn test_expand_path_without_tilde() {
-        let path = expand_path("/tmp/scripts");
+        let path = expand_path("/tmp/scripts").unwrap();
 
         assert_eq!(path, "/tmp/scripts");
     }
 
     #[test]
     fn test_expand_path_with_tilde() {
-        let path = expand_path("~/scripts");
+        let path = expand_path("~/scripts").unwrap();
 
         let home = dirs_next::home_dir().unwrap();
 
@@ -329,13 +362,29 @@ mod tests {
     }
 
     #[test]
+    fn test_expand_path_with_env() {
+        let path = expand_path("$HOME/scripts").unwrap();
+
+        let home = dirs_next::home_dir().unwrap();
+
+        assert_eq!(PathBuf::from(path), home.join("scripts"));
+    }
+
+    #[test]
+    fn test_expand_path_with_undefined_env() {
+        let result = expand_path("$SCRUDDY_TEST_UNDEFINED_92831/scripts");
+
+        assert!(result.is_err());
+    }
+
+    #[test]
     fn test_expand_path_relative() {
-        assert_eq!(expand_path("scripts"), "scripts");
+        assert_eq!(expand_path("scripts").unwrap(), "scripts");
     }
 
     #[test]
     fn test_expand_path_empty() {
-        assert_eq!(expand_path(""), "");
+        assert_eq!(expand_path("").unwrap(), "");
     }
 
     #[test]
@@ -386,10 +435,22 @@ mod tests {
             ignore: vec!["~/ignored".into()],
         };
 
-        expand_config_paths(&mut conf);
+        let _ = expand_config_paths(&mut conf);
 
         assert_eq!(PathBuf::from(&conf.dscripts), home.join("scripts"));
         assert_eq!(PathBuf::from(&conf.dlinks), home.join("bin"));
         assert_eq!(PathBuf::from(&conf.ignore[0]), home.join("ignored"));
+    }
+
+    #[test]
+    fn test_runtime_theme_does_not_change_persistent_config() {
+        let conf = create_test_config();
+
+        let original = conf.inner.theme.clone();
+
+        conf.set_theme("Dracula");
+
+        assert_eq!(conf.theme(), "Dracula");
+        assert_eq!(conf.inner.theme, original);
     }
 }

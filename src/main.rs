@@ -23,7 +23,7 @@ pub struct Arguments {
     #[arg(long)]
     pub max_depth: Option<usize>,
     /// list of directories to ignore
-    #[arg(long)]
+    #[arg(long, value_delimiter = ',')]
     pub ignore: Option<Vec<String>>,
 
     // CLI only options
