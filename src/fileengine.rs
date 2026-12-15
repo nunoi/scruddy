@@ -63,29 +63,37 @@ impl FileEngine {
         let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.inner.dscripts)
             .max_depth(self.conf.inner.max_depth)
             .into_iter()
-            .filter_map(|file| file.ok())
-            .filter(|file| file.path().is_executable())
+            .filter_map(|entry| match entry {
+                Ok(entry) => Some(entry),
+                Err(err) => {
+                    error!("Directory traversal error: {}", err);
+                    None
+                }
+            })
+            .filter(|entry| entry.file_type().is_file() && entry.path().is_executable())
             .collect();
         for file in flist {
-            let p = PathBuf::from(file.path());
-            trace!("get_file_list >> file: {}", p.display());
-            match self.is_ignored(p.to_str().unwrap()) {
-                Ok(false) => {
-                    let fname = p.file_name().unwrap().display().to_string();
-                    let fpath = p.parent().unwrap().display().to_string();
-                    let fd = FileData {
-                        filename: fname.clone(),
-                        parent: fpath,
-                        path_buf: p.clone(),
-                        islinked: self.check_link(&p),
-                    };
-                    fdata.push(fd);
-                }
-                Ok(true) => {
-                    debug!("get_file_list >> ignoring file {}", p.to_str().unwrap());
-                }
-                Err(e) => panic!("{e}"),
+            let path = file.path();
+
+            trace!("get_file_list >> file: {}", path.display());
+
+            if self.is_ignored(path) {
+                debug!("get_file_list >> ignoring file {}", path.display());
+                continue;
             }
+
+            let (Some(filename), Some(parent)) = (path.file_name(), path.parent()) else {
+                continue;
+            };
+
+            let islinked = self.check_link(path);
+
+            fdata.push(FileData {
+                filename: filename.to_string_lossy().into_owned(),
+                parent: parent.to_string_lossy().into_owned(),
+                path_buf: path.to_path_buf(),
+                islinked,
+            });
         }
 
         fdata.sort_by(|a, b| {
@@ -99,12 +107,10 @@ impl FileEngine {
         fdata
     }
 
-    fn is_ignored(&self, fname: &str) -> Result<bool, ignore::Error> {
-        let path = Path::new(fname);
-        Ok(self
-            .gitignore
+    fn is_ignored(&self, path: &Path) -> bool {
+        self.gitignore
             .matched_path_or_any_parents(path, false)
-            .is_ignore())
+            .is_ignore()
     }
 
     pub fn check_link(&self, script: &PathBuf) -> LinkStatus {
@@ -114,60 +120,49 @@ impl FileEngine {
             link_file
         );
         match fs::read_link(&link_file) {
-            Ok(l) => {
-                if l == *script {
-                    debug!(
-                        "check_link >> script file {:?} has a link with matching target",
-                        script
-                    );
+            Ok(target) => {
+                if target == *script {
                     LinkStatus::LINKED
                 } else {
-                    debug!(
-                        "check_link >> error: script file {:?} has a link with different target",
-                        script
-                    );
                     LinkStatus::ERRLINK
                 }
             }
-            Err(e) => {
-                debug!(
-                    "check_link >> error reading symlink '{}' : {}",
-                    link_file.display(),
-                    e
-                );
-                match e.raw_os_error() {
-                    Some(2) => LinkStatus::NOTLINKED, // file does not exist
-                    _ => LinkStatus::ERRFILE,         // file exists but not symlink
-                }
+
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => LinkStatus::NOTLINKED,
+
+            Err(err) if err.kind() == std::io::ErrorKind::InvalidInput => LinkStatus::ERRFILE,
+
+            Err(err) => {
+                error!("Unable to inspect link {}: {}", link_file.display(), err);
+                LinkStatus::ERRFILE
             }
         }
     }
 
-    pub fn make_link(target: &Path, lfile: &PathBuf) -> Result<(), String> {
-        let t = target.to_str().unwrap();
-        match unix_fs::symlink(t, lfile) {
-            std::result::Result::Ok(_a) => {
-                debug!("Created symbolic link: {} -> {}", lfile.display(), t);
-                Ok(())
-            }
-            Err(e) => {
-                error!("{}", e);
-                Err(e.to_string())
-            }
-        }
+    pub fn make_link(target: &Path, lfile: &Path) -> Result<(), String> {
+        unix_fs::symlink(target, lfile).map_err(|err| {
+            error!("Unable to create symbolic link: {}", err);
+            err.to_string()
+        })?;
+
+        debug!(
+            "Created symbolic link: {} -> {}",
+            lfile.display(),
+            target.display()
+        );
+
+        Ok(())
     }
 
-    pub fn remove_link(lfile: &PathBuf) -> Result<(), String> {
-        match fs::remove_file(lfile) {
-            std::result::Result::Ok(_a) => {
-                debug!("Removed symbolic link: {}", lfile.display());
-                Ok(())
-            }
-            Err(e) => {
-                error!("{}", e);
-                Err(e.to_string())
-            }
-        }
+    pub fn remove_link(lfile: &Path) -> Result<(), String> {
+        fs::remove_file(lfile).map_err(|err| {
+            error!("Unable to remove symbolic link: {}", err);
+            err.to_string()
+        })?;
+
+        debug!("Removed symbolic link: {}", lfile.display());
+
+        Ok(())
     }
 }
 
@@ -177,11 +172,9 @@ fn get_tentative_link_file(script: &Path) -> PathBuf {
 }
 
 fn get_actual_link_file(script: &Path) -> Option<PathBuf> {
-    let l = get_tentative_link_file(script);
-    match l.try_exists() {
-        Ok(_lnk) => Some(l),
-        Err(_e) => None,
-    }
+    let link = get_tentative_link_file(script);
+
+    fs::symlink_metadata(&link).ok().map(|_| link)
 }
 
 pub fn get_actual_link_filename(script: &Path) -> String {
