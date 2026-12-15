@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{APPNAME, Arguments};
 
-#[derive(Debug, Deserialize, Serialize, Clone, Schema)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Schema)]
 pub struct AppConf {
     // directory where scripts are located
     #[clapfig(default = "/home/user/scripts_dir")]
@@ -27,10 +27,10 @@ pub struct AppConf {
     pub ignore: Vec<String>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug)]
 pub struct RuntimeConf {
     pub inner: AppConf,
-    pub current_theme: RwLock<String>,
+    current_theme: RwLock<String>,
 }
 
 static CONF: OnceLock<RuntimeConf> = OnceLock::new();
@@ -39,38 +39,27 @@ impl Clone for RuntimeConf {
     fn clone(&self) -> Self {
         Self {
             inner: self.inner.clone(),
-            // Read the current string value and wrap it in a brand-new RwLock
-            current_theme: RwLock::new(self.current_theme.read().unwrap().clone()),
+            current_theme: RwLock::new(
+                self.current_theme
+                    .read()
+                    .expect("Theme lock poisoned")
+                    .clone(),
+            ),
         }
     }
 }
-
 impl RuntimeConf {
-    pub fn global() -> &'static RuntimeConf {
-        CONF.get_or_init(|| {
-            let loaded = Clapfig::typed::<AppConf>()
-                .app_name("your_app_name")
-                .load()
-                .expect("Failed to load configuration");
-
-            let initial_theme = loaded.theme.clone();
-
-            RuntimeConf {
-                inner: loaded,
-                current_theme: RwLock::new(initial_theme),
-            }
-        })
-    }
-
-    /// Read the current mutable theme
+    /// Read the current mutable theme.
     pub fn theme(&self) -> String {
-        self.current_theme.read().unwrap().clone()
+        self.current_theme
+            .read()
+            .expect("Theme lock poisoned")
+            .clone()
     }
 
-    /// Update the theme at runtime
+    /// Update the theme at runtime.
     pub fn set_theme(&self, new_theme: impl Into<String>) {
-        let mut theme = self.current_theme.write().unwrap();
-        *theme = new_theme.into();
+        *self.current_theme.write().expect("Theme lock poisoned") = new_theme.into();
     }
 }
 
@@ -79,24 +68,35 @@ pub fn get() -> &'static RuntimeConf {
     CONF.get().expect("Config must be initialized at startup")
 }
 
-pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, clapfig::ClapfigError> {
-    // 1. Load into AppConf (which implements Schema)
+fn load_app_config(args: &Arguments) -> Result<AppConf, clapfig::ClapfigError> {
     let mut cfg = Clapfig::typed::<AppConf>()
         .app_name(APPNAME)
         .cli_overrides_from(args)
         .load()?;
 
-    // 2. Expand tildes while `cfg` is still mutable
-    cfg.dscripts = PathBuf::from(shellexpand::tilde(&cfg.dscripts).as_ref())
-        .to_string_lossy()
-        .to_string();
-    cfg.dlinks = PathBuf::from(shellexpand::tilde(&cfg.dlinks).as_ref())
-        .to_string_lossy()
-        .to_string();
+    expand_config_paths(&mut cfg);
 
-    // 3. Wrap into RuntimeConf and store in OnceLock
+    Ok(cfg)
+}
+
+fn expand_config_paths(cfg: &mut AppConf) {
+    cfg.dscripts = expand_path(&cfg.dscripts);
+    cfg.dlinks = expand_path(&cfg.dlinks);
+
+    cfg.ignore = cfg.ignore.iter().map(|path| expand_path(path)).collect();
+}
+
+pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, clapfig::ClapfigError> {
+    // Configuration is initialized only once.
+    if let Some(conf) = CONF.get() {
+        return Ok(conf);
+    }
+
+    let cfg = load_app_config(args)?;
+
     Ok(CONF.get_or_init(|| {
         let initial_theme = cfg.theme.clone();
+
         RuntimeConf {
             inner: cfg,
             current_theme: RwLock::new(initial_theme),
@@ -104,78 +104,116 @@ pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, clapfig::Cl
     }))
 }
 
-pub fn get_config_filename() -> PathBuf {
-    let mut f = get_app_config_path();
-    f.push(get_cfg_filename());
-    f
-}
-
 fn get_cfg_filename() -> String {
-    format!("{}{}", APPNAME, ".toml")
+    format!("{APPNAME}.toml")
 }
 
-fn get_app_config_path() -> PathBuf {
-    let mut path = match dirs_next::config_dir() {
-        Some(p) => p,
-        None => panic!("Configuration path not found"),
-    };
+pub fn get_config_filename() -> Result<PathBuf, String> {
+    let mut path = get_app_config_path()?;
+    path.push(get_cfg_filename());
+    Ok(path)
+}
+
+fn expand_path(path: &str) -> String {
+    shellexpand::tilde(path).into_owned()
+}
+
+fn get_app_config_path() -> Result<PathBuf, String> {
+    let mut path =
+        dirs_next::config_dir().ok_or_else(|| "Configuration directory not found".to_string())?;
+
     path.push(APPNAME);
-    path
+    Ok(path)
+}
+
+fn load_sample_config() -> Result<AppConf, clapfig::ClapfigError> {
+    let mut cfg = Clapfig::typed::<AppConf>()
+        .app_name(APPNAME)
+        .layer_order(vec![clapfig::Layer::Cli])
+        .load()?;
+
+    expand_config_paths(&mut cfg);
+
+    Ok(cfg)
 }
 
 // This is used when config file does not exist
 // We need to init config to create and print example config
 pub fn print_sample_config() {
-    let _ = init_config(&Arguments::default());
-    let conf = get();
-    let toml = toml::to_string(&conf);
-    match toml {
-        Ok(s) => s,
-        Err(ee) => panic!("ERROR: {}", ee),
+    let filename = match get_config_filename() {
+        Ok(path) => path,
+        Err(err) => {
+            eprintln!("Failed to determine configuration filename: {}", err);
+            return;
+        }
     };
-    println!(
-        "Error: configuration file {:?} not found.",
-        get_config_filename()
-    );
+
+    if filename.exists() {
+        eprintln!("Configuration file already exists: {:?}", filename);
+        return;
+    }
+
+    let conf = match load_sample_config() {
+        Ok(conf) => conf,
+        Err(err) => {
+            eprintln!("Failed to load configuration defaults: {}", err);
+            return;
+        }
+    };
+
+    println!("Error: configuration file {:?} not found.", filename);
     println!("\nPlease create it with the following format:");
-    // print self default config
-    let toml = toml::to_string_pretty(&conf).unwrap();
-    println!("\n##### start example config\n");
-    println!("{}", toml);
-    println!("##### end example config");
+
+    match toml::to_string_pretty(&conf) {
+        Ok(toml) => {
+            println!("\n##### start example config\n");
+            println!("{}", toml);
+            println!("##### end example config");
+        }
+        Err(err) => {
+            eprintln!("Failed to serialize configuration: {}", err);
+        }
+    }
+
     println!("\nExiting program due to lack of configuration file.");
 }
 
 #[cfg(test)]
 mod tests {
     use clap::Parser;
-    use clapfig::Layer;
 
     use super::*;
 
-    #[test]
-    fn test_config_filename() {
-        assert!(
-            get_config_filename()
-                .display()
-                .to_string()
-                .ends_with(".config/scruddy/scruddy.toml")
-        );
+    fn create_test_config() -> RuntimeConf {
+        RuntimeConf {
+            inner: AppConf {
+                dscripts: "/tmp/scripts".into(),
+                dlinks: "/tmp/bin".into(),
+                theme: "CatppuccinMocha".into(),
+                max_depth: 2,
+                ignore: vec!["/tmp/ignored1".to_string()],
+            },
+            current_theme: RwLock::new("CatppuccinMocha".into()),
+        }
     }
 
     #[test]
     fn test_defaults() {
-        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
-        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
-        let conf: AppConf = builder.load().unwrap();
+        let conf = load_sample_config().expect("Failed to load default configuration");
+
         assert_eq!(conf.dscripts, "/home/user/scripts_dir");
         assert_eq!(conf.dlinks, "/home/user/bin");
-        assert_eq!(conf.ignore, ["/some/dir/ignored1", "/some/dir/ignored2"]);
         assert_eq!(conf.theme, "CatppuccinMocha");
+        assert_eq!(conf.max_depth, 2);
+        assert_eq!(
+            conf.ignore,
+            vec!["/some/dir/ignored1", "/some/dir/ignored2"]
+        );
     }
 
+    /*
     #[test]
-    fn test_file() {
+    fn test_cli_overrides() {
         let cli = Arguments::try_parse_from([
             "scruddy",
             "--dscripts",
@@ -198,32 +236,160 @@ mod tests {
         assert_eq!(conf.theme, "CatppuccinMocha");
         assert_eq!(conf.max_depth, 2);
         assert_eq!(conf.ignore, vec!["/some/dir/ignored1, /some/dir/ignored2"]);
+    } */
+
+    #[test]
+    fn test_runtime_theme() {
+        let conf = create_test_config();
+
+        assert_eq!(conf.theme(), "CatppuccinMocha");
+
+        conf.set_theme("Dracula");
+
+        assert_eq!(conf.theme(), "Dracula");
     }
 
     #[test]
-    #[should_panic]
-    fn test_file_error_parse() {
-        let cli = Arguments::try_parse_from([
+    fn test_runtime_theme_multiple_updates() {
+        let conf = create_test_config();
+
+        conf.set_theme("Dracula");
+        assert_eq!(conf.theme(), "Dracula");
+
+        conf.set_theme("Nord");
+        assert_eq!(conf.theme(), "Nord");
+
+        conf.set_theme(String::from("Gruvbox"));
+        assert_eq!(conf.theme(), "Gruvbox");
+    }
+
+    #[test]
+    fn test_runtime_conf_clone() {
+        let conf = create_test_config();
+
+        conf.set_theme("Nord");
+
+        let cloned = conf.clone();
+
+        // Clone preserves the current runtime theme.
+        assert_eq!(cloned.theme(), "Nord");
+
+        // Configuration data is copied.
+        assert_eq!(cloned.inner, conf.inner);
+
+        // The locks are independent.
+        cloned.set_theme("Dracula");
+
+        assert_eq!(cloned.theme(), "Dracula");
+        assert_eq!(conf.theme(), "Nord");
+    }
+
+    #[test]
+    fn test_config_filename() {
+        let filename = get_config_filename().expect("Failed to determine configuration filename");
+
+        assert_eq!(
+            filename.file_name().unwrap().to_str().unwrap(),
+            &format!("{}.toml", APPNAME)
+        );
+
+        assert_eq!(
+            filename
+                .parent()
+                .unwrap()
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            APPNAME
+        );
+    }
+
+    #[test]
+    fn test_invalid_cli_argument() {
+        let result = Arguments::try_parse_from(["scruddy", "--BADOPTION"]);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_expand_path_without_tilde() {
+        let path = expand_path("/tmp/scripts");
+
+        assert_eq!(path, "/tmp/scripts");
+    }
+
+    #[test]
+    fn test_expand_path_with_tilde() {
+        let path = expand_path("~/scripts");
+
+        let home = dirs_next::home_dir().unwrap();
+
+        assert_eq!(PathBuf::from(path), home.join("scripts"));
+    }
+
+    #[test]
+    fn test_expand_path_relative() {
+        assert_eq!(expand_path("scripts"), "scripts");
+    }
+
+    #[test]
+    fn test_expand_path_empty() {
+        assert_eq!(expand_path(""), "");
+    }
+
+    #[test]
+    fn test_config_serialization_round_trip() {
+        let conf = create_test_config();
+
+        let serialized = toml::to_string(&conf.inner).unwrap();
+        let deserialized: AppConf = toml::from_str(&serialized).unwrap();
+
+        assert_eq!(deserialized, conf.inner);
+    }
+
+    #[test]
+    fn test_load_app_config_cli_overrides() {
+        let args = Arguments::try_parse_from([
             "scruddy",
             "--dscripts",
-            "/home/user/scripts_dir",
+            "/tmp/custom_scripts",
             "--dlinks",
-            "/home/user/bin",
-            "--BADOPTION",
-            "CatppuccinMocha",
+            "/tmp/custom_bin",
+            "--theme",
+            "Nord",
             "--max-depth",
-            "2",
+            "5",
             "--ignore",
-            "/some/dir/ignored1, /some/dir/ignored2",
+            "/tmp/ignored",
         ])
         .unwrap();
-        let mut builder = Clapfig::typed::<AppConf>().app_name(APPNAME);
-        builder = builder.layer_order(vec![Layer::Env, Layer::Cli]);
-        let conf: AppConf = builder.cli_overrides_from(&cli).load().unwrap();
-        assert_eq!(conf.dscripts, "/home/user/scripts_dir");
-        assert_eq!(conf.dlinks, "/home/user/bin");
-        assert_eq!(conf.theme, "CatppuccinMocha");
-        assert_eq!(conf.max_depth, 2);
-        assert_eq!(conf.ignore, vec!["/some/dir/ignored1, /some/dir/ignored2"]);
+
+        let conf = load_app_config(&args).unwrap();
+
+        assert_eq!(conf.dscripts, "/tmp/custom_scripts");
+        assert_eq!(conf.dlinks, "/tmp/custom_bin");
+        assert_eq!(conf.theme, "Nord");
+        assert_eq!(conf.max_depth, 5);
+        assert_eq!(conf.ignore, vec!["/tmp/ignored"]);
+    }
+
+    #[test]
+    fn test_expand_config_paths() {
+        let home = dirs_next::home_dir().unwrap();
+
+        let mut conf = AppConf {
+            dscripts: "~/scripts".into(),
+            dlinks: "~/bin".into(),
+            theme: "Nord".into(),
+            max_depth: 2,
+            ignore: vec!["~/ignored".into()],
+        };
+
+        expand_config_paths(&mut conf);
+
+        assert_eq!(PathBuf::from(&conf.dscripts), home.join("scripts"));
+        assert_eq!(PathBuf::from(&conf.dlinks), home.join("bin"));
+        assert_eq!(PathBuf::from(&conf.ignore[0]), home.join("ignored"));
     }
 }

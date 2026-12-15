@@ -1,6 +1,6 @@
 use clap::Parser;
 use serde::Serialize;
-use std::{env, process::exit};
+use std::env;
 
 pub mod conf;
 pub mod fileengine;
@@ -27,28 +27,29 @@ pub struct Arguments {
     pub ignore: Option<Vec<String>>,
 
     // CLI only options
-    /// Print basic summary without launching the text interface
-    #[arg(short, long)]
+    /// Print basic summary without launching the text interface.
+    #[arg(short, long, conflicts_with = "info")]
     print: bool,
-    /// Print basic info without launching the text interface
-    #[arg(short, long)]
+
+    /// Print basic information without launching the text interface.
+    #[arg(short, long, conflicts_with = "print")]
     info: bool,
 }
 
 static APPNAME: &str = env!("CARGO_PKG_NAME");
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Arguments::parse();
 
     // if config file does not exist print sample config and exit
-    let p = conf::get_config_filename();
-    let config_path = p.as_path();
+    let config_path = conf::get_config_filename().map_err(std::io::Error::other)?;
+
     if !config_path.is_file() {
         conf::print_sample_config();
-        exit(0);
+        return Ok(());
     }
 
-    let conf = conf::init_config(&args).unwrap();
+    let runtime_conf = conf::init_config(&args)?;
 
     // Logs are only available in debug versions (configured in Cargo.toml)
     env_logger::init();
@@ -56,22 +57,19 @@ fn main() {
     if args.print {
         let fengine = fileengine::FileEngine::new();
         ui::pretty_print(fengine);
-        exit(0);
+        return Ok(());
     }
     if args.info {
-        println!(
-            "Configuration file: {}",
-            conf::get_config_filename().display()
-        );
-        let path = env::current_dir().unwrap();
-        println!("Config file options: {:?}", conf);
+        println!("Configuration file: {}", config_path.display());
+        let path = env::current_dir()?;
+        println!("Config file options: {:?}", runtime_conf);
         println!("Command line arguments: {:?}", args);
         println!("Current directory: {}", path.display());
-        println!("The scripts directory is {}", conf.inner.dscripts);
-        println!("The links directory is {}", conf.inner.dlinks);
-        exit(0);
+        println!("The scripts directory is {}", runtime_conf.inner.dscripts);
+        println!("The links directory is {}", runtime_conf.inner.dlinks);
+        return Ok(());
     }
     println!("MODE: Ratatui mode.");
     let app = ui::App::new();
-    let _ = ratatui::run(|terminal| app.run(terminal));
+    ratatui::run(|terminal| app.run(terminal))
 }
