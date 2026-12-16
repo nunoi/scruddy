@@ -7,7 +7,7 @@ use ratatui::{
     style::{Modifier, Style},
     widgets::{Block, Borders, Clear, List, ListItem, ListState, StatefulWidget},
 };
-use ratatui_themes::{Theme, ThemeName, ThemePalette};
+use ratatui_themes::{Color, Theme, ThemeName, ThemePalette};
 
 /// Represents the outcome of a key press inside the picker.
 pub enum PickerAction {
@@ -89,7 +89,8 @@ impl ThemePicker {
         let height = (self.items.len() as u16 + 2).min(area.height - 2);
         let popup_area = centered_rect(45, height, area);
 
-        buf.set_style(area, Style::new().add_modifier(Modifier::DIM));
+        // buf.set_style(area, Style::new().add_modifier(Modifier::DIM));
+        dim_area(buf, area);
 
         // 1. Clear underlying cells directly on the buffer
         Clear.render(popup_area, buf);
@@ -155,4 +156,25 @@ fn centered_rect(width: u16, height: u16, area: Rect) -> Rect {
     let [area] = vertical.areas(area);
     let [area] = horizontal.areas(area);
     area
+}
+
+// Modifier::DIM on whole buffer did not work properly
+// in some terminals (e.g.: konsole)
+// so do it manually
+fn dim_area(buf: &mut Buffer, area: Rect) {
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            let cell = &mut buf[(x, y)];
+            cell.modifier.insert(Modifier::DIM);
+            cell.fg = darken_color(cell.fg);
+            cell.bg = darken_color(cell.bg);
+        }
+    }
+}
+
+fn darken_color(color: Color) -> Color {
+    match color {
+        Color::Rgb(r, g, b) => Color::Rgb(r / 2, g / 2, b / 2),
+        other => other,
+    }
 }
