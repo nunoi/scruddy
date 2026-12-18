@@ -145,7 +145,6 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.select_first(),
             KeyCode::Char('G') | KeyCode::End => self.select_last(),
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => self.toggle_link(),
-            KeyCode::Char('r') => self.update_file_list(),
             KeyCode::Char('t') => self.theme_picker.open(),
             _ => {}
         }
