@@ -66,17 +66,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Config file options: {:?}", runtime_conf);
         println!("Command line arguments: {:?}", args);
         println!("Current directory: {}", path.display());
-        println!("The scripts directory is {}", runtime_conf.inner.dscripts);
-        println!("The links directory is {}", runtime_conf.inner.dlinks);
+        println!("The scripts directory is {:?}", runtime_conf.dscripts);
+        println!("The links directory is {:?}", runtime_conf.dlinks);
         return Ok(());
     }
 
     log::info!("MODE: Ratatui mode.");
     let app = ui::App::new();
-    let watch_dirs = [
-        runtime_conf.inner.dscripts.as_str(),
-        runtime_conf.inner.dlinks.as_str(),
-    ];
+    let watch_dirs = [&runtime_conf.dscripts, &runtime_conf.dlinks];
 
     let mut terminal = ratatui::init();
     let result = app.run(&mut terminal, &watch_dirs).await;

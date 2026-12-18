@@ -6,7 +6,7 @@ use log::{debug, error, trace};
 use notify::event::{MetadataKind, ModifyKind};
 use ratatui::backend::IntoCrossterm;
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tokio::sync::mpsc;
 use unicode_width::UnicodeWidthStr;
 
@@ -81,7 +81,7 @@ impl App {
     pub async fn run(
         mut self,
         terminal: &mut DefaultTerminal,
-        watch_dirs: &[&str],
+        watch_dirs: &[&PathBuf],
     ) -> Result<(), Box<dyn Error>> {
         let (_watcher, mut fs_rx) = start_watcher(watch_dirs)?;
         let mut term_events = EventStream::new();
@@ -226,7 +226,7 @@ impl App {
             return;
         };
 
-        let link_path = Path::new(&self.conf.inner.dlinks).join(&item.filename);
+        let link_path = Path::new(&self.conf.dlinks).join(&item.filename);
 
         match &item.islinked {
             LinkStatus::LINKED => match FileEngine::remove_link(&link_path) {
@@ -433,12 +433,12 @@ impl App {
             LinkStatus::LINKED => {
                 s.push_str(" -> ");
                 s.push_str(&script_file);
-                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.success)
             }
             LinkStatus::ERRFILE => {
                 s.push_str(" is a regular file");
-                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
@@ -448,7 +448,7 @@ impl App {
                 };
                 s.push_str(" -> ");
                 s.push_str(&target);
-                let st = truncate_paths(&self.conf.inner.dscripts, &self.conf.inner.dlinks, s);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
@@ -465,8 +465,8 @@ impl App {
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
         format_file_line(
             file,
-            &self.conf.inner.dscripts,
-            &self.conf.inner.dlinks,
+            &self.conf.dscripts,
+            &self.conf.dlinks,
             self.theme.palette(),
         )
     }
@@ -474,8 +474,8 @@ impl App {
 
 fn format_file_line(
     file: &FileData,
-    scripts_dir: &str,
-    links_dir: &str,
+    scripts_dir: &Path,
+    links_dir: &Path,
     palette: ThemePalette,
 ) -> Line<'static> {
     let (color, status_str, origin_str) = match file.islinked {
@@ -518,22 +518,25 @@ pub fn pretty_print(feng: FileEngine) {
     let fdata = feng.get_file_list();
 
     for file in &fdata {
-        let line = format_file_line(
-            file,
-            &runtime_conf.inner.dscripts,
-            &runtime_conf.inner.dlinks,
-            palette,
-        );
+        let line = format_file_line(file, &runtime_conf.dscripts, &runtime_conf.dlinks, palette);
 
         println_styled_line(&line);
     }
 }
 
-fn truncate_paths(spath: &str, lpath: &str, text: String) -> String {
+fn truncate_paths(spath: &Path, lpath: &Path, text: String) -> String {
     if text.width() >= get_columns() as usize {
+        let spath_str = spath
+            .to_str()
+            .unwrap_or_else(|| panic!("Path {} is not valid UTF-8", spath.display()));
+
+        let lpath_str = lpath
+            .to_str()
+            .unwrap_or_else(|| panic!("Path {} is not valid UTF-8", lpath.display()));
+
         return text
-            .replace(spath, "<SCRIPTS_DIR>")
-            .replace(lpath, "<LINKS_DIR>");
+            .replace(spath_str, "<SCRIPTS_DIR>")
+            .replace(lpath_str, "<LINKS_DIR>");
     }
     text
 }
@@ -579,7 +582,7 @@ fn is_relevant_fs_event(kind: &EventKind) -> bool {
 }
 
 fn start_watcher(
-    watch_dirs: &[&str],
+    watch_dirs: &[&PathBuf],
 ) -> notify::Result<(
     RecommendedWatcher,
     mpsc::UnboundedReceiver<notify::Result<notify::Event>>,

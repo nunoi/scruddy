@@ -50,8 +50,8 @@ impl FileEngine {
     }
 
     fn get_gitignore() -> Gitignore {
-        let mut builder = GitignoreBuilder::new(&conf::get().inner.dscripts);
-        for pattern in &conf::get().inner.ignore {
+        let mut builder = GitignoreBuilder::new(&conf::get().dscripts);
+        for pattern in &conf::get().ignore {
             builder.add_line(None, pattern).unwrap();
         }
         builder.build().unwrap()
@@ -60,8 +60,8 @@ impl FileEngine {
     pub fn get_file_list(&self) -> Vec<FileData> {
         debug!("get_file_list >> getting file list");
         let mut fdata = Vec::with_capacity(64);
-        let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.inner.dscripts)
-            .max_depth(self.conf.inner.max_depth)
+        let flist: Vec<walkdir::DirEntry> = WalkDir::new(&self.conf.dscripts)
+            .max_depth(self.conf.max_depth)
             .into_iter()
             .filter_map(|entry| match entry {
                 Ok(entry) => Some(entry),
@@ -167,7 +167,7 @@ impl FileEngine {
 
 fn get_tentative_link_file(script: &Path) -> PathBuf {
     let sname = script.file_name().unwrap().display().to_string();
-    Path::new(&conf::get().inner.dlinks).join(&sname)
+    Path::new(&conf::get().dlinks).join(&sname)
 }
 
 fn get_actual_link_file(script: &Path) -> Option<PathBuf> {
