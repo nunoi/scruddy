@@ -74,7 +74,6 @@ impl FileEngine {
             .collect();
         for file in flist {
             let path = file.path();
-
             trace!("get_file_list >> file: {}", path.display());
 
             if self.is_ignored(path) {
