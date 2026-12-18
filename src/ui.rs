@@ -460,8 +460,6 @@ impl App {
         lines
     }
 
-    // impl From<&FileData> for ListItem<'_> {
-    // fn from(file: &FileData) -> Line<'_> {
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
         format_file_line(
             file,
