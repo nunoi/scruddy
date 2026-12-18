@@ -437,8 +437,6 @@ mod tests {
 
     #[test]
     fn test_expand_config_paths() {
-        // let home = dirs_next::home_dir().unwrap();
-
         let mut conf = create_test_config();
 
         let _ = expand_config_paths(&mut conf);
