@@ -1,12 +1,17 @@
+use crossterm::event::EventStream;
 use crossterm::style::StyledContent;
 use crossterm::terminal::{self, is_raw_mode_enabled};
-use log::{debug, trace};
+use futures::StreamExt;
+use log::{debug, error, trace};
+use notify::event::{MetadataKind, ModifyKind};
 use ratatui::backend::IntoCrossterm;
 use std::error::Error;
 use std::path::Path;
+use tokio::sync::mpsc;
 use unicode_width::UnicodeWidthStr;
 
-use crossterm::event::{self, KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent};
+use notify::{Config, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style, Stylize};
@@ -73,20 +78,51 @@ impl App {
         }
     }
 
-    pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn Error>> {
+    pub async fn run(
+        mut self,
+        terminal: &mut DefaultTerminal,
+        watch_dirs: &[&str],
+    ) -> Result<(), Box<dyn Error>> {
+        let (_watcher, mut fs_rx) = start_watcher(watch_dirs)?;
+        let mut term_events = EventStream::new();
         self.update_file_list();
+
         while !self.should_exit {
             terminal.draw(|frame| {
                 trace!("> should_exit: {:?}", self.should_exit);
                 let background =
                     Block::default().style(Style::default().bg(self.theme.palette().bg));
                 frame.render_widget(background, frame.area());
-                frame.render_widget(&mut self, frame.area())
+                frame.render_widget(&mut self, frame.area());
             })?;
-            if let Some(key) = event::read()?.as_key_press_event() {
-                self.handle_key(key);
+
+            tokio::select! {
+                maybe_term = term_events.next() => {
+                    match maybe_term {
+                        Some(Ok(event)) => {
+                            if let Some(key) = event.as_key_press_event() {
+                                self.handle_key(key);
+                            }
+                        }
+                        Some(Err(err)) => return Err(err.into()),
+                        None => break,
+                    }
+                }
+                maybe_fs = fs_rx.recv() => {
+                    match maybe_fs {
+                        Some(Ok(_)) => {
+                            while fs_rx.try_recv().is_ok() {}
+                            self.update_file_list();
+                        }
+                        Some(Err(err)) => {
+                            error!("Watch error: {err}");
+                        }
+                        None => break,
+                    }
+                }
             }
         }
+
         Ok(())
     }
 
@@ -290,7 +326,6 @@ impl App {
             ("↓↑", "move"),
             ("→↵", "(un)link"),
             ("gG", "top/bottom"),
-            ("r", "refresh"),
             ("t", "theme"),
             ("q", "quit"),
         ]);
@@ -525,4 +560,55 @@ fn println_styled_line(line: &Line) {
 
 fn in_tui_mode() -> bool {
     is_raw_mode_enabled().unwrap_or(false)
+}
+
+fn is_relevant_fs_event(kind: &EventKind) -> bool {
+    matches!(
+        kind,
+        EventKind::Create(_)
+            | EventKind::Remove(_)
+            | EventKind::Modify(
+                ModifyKind::Data(_)
+                    | ModifyKind::Name(_)
+                    | ModifyKind::Metadata(
+                        MetadataKind::Permissions | MetadataKind::Any | MetadataKind::Other
+                    )
+                    | ModifyKind::Any
+                    | ModifyKind::Other
+            )
+    )
+}
+
+fn start_watcher(
+    watch_dirs: &[&str],
+) -> notify::Result<(
+    RecommendedWatcher,
+    mpsc::UnboundedReceiver<notify::Result<notify::Event>>,
+)> {
+    let (fs_tx, fs_rx) = mpsc::unbounded_channel();
+
+    let mut watcher = RecommendedWatcher::new(
+        move |res: notify::Result<notify::Event>| {
+            if let Ok(ev) = &res {
+                if is_relevant_fs_event(&ev.kind) {
+                    trace!("fs event (kept): {:?} {:?}", ev.kind, ev.paths);
+                    let _ = fs_tx.send(res);
+                } else {
+                    trace!("fs event (ignored): {:?} {:?}", ev.kind, ev.paths);
+                }
+            }
+        },
+        Config::default(),
+    )?;
+
+    for dir in watch_dirs {
+        let path = Path::new(dir);
+        if path.exists() {
+            watcher.watch(path, RecursiveMode::Recursive)?;
+        } else {
+            debug!("Skipping missing watch directory: {}", path.display());
+        }
+    }
+
+    Ok((watcher, fs_rx))
 }

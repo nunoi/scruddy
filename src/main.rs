@@ -38,7 +38,8 @@ pub struct Arguments {
 
 static APPNAME: &str = env!("CARGO_PKG_NAME");
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Arguments::parse();
 
     // Logs are only available in debug versions (configured in Cargo.toml)
@@ -69,7 +70,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("The links directory is {}", runtime_conf.inner.dlinks);
         return Ok(());
     }
-    println!("MODE: Ratatui mode.");
+
+    log::info!("MODE: Ratatui mode.");
     let app = ui::App::new();
-    ratatui::run(|terminal| app.run(terminal))
+    let watch_dirs = [
+        runtime_conf.inner.dscripts.as_str(),
+        runtime_conf.inner.dlinks.as_str(),
+    ];
+
+    let mut terminal = ratatui::init();
+    let result = app.run(&mut terminal, &watch_dirs).await;
+    ratatui::restore();
+    result
 }
