@@ -24,7 +24,6 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::{self, RuntimeConf};
-use crate::fileengine::LinkStatus::{ERRFILE, ERRLINK};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
@@ -47,12 +46,6 @@ pub struct App {
 struct FileList {
     items: Vec<FileData>,
     state: ListState,
-}
-
-enum ItemDisplayOptions {
-    Info,
-    List,
-    Console,
 }
 
 impl Default for App {
@@ -467,8 +460,6 @@ impl App {
         lines
     }
 
-    // impl From<&FileData> for ListItem<'_> {
-    // fn from(file: &FileData) -> Line<'_> {
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
         format_file_line(
             file,
@@ -486,7 +477,7 @@ fn format_file_line(
     palette: ThemePalette,
 ) -> Line<'static> {
     let (color, status_str, origin_str) = match file.islinked {
-        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK]".to_string()),
+        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[ NO LINK  ]".to_string()),
         LinkStatus::LINKED => (
             palette.success,
             "  ✓ ".to_string(),
