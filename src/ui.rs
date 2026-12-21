@@ -24,6 +24,7 @@ use ratatui::{DefaultTerminal, symbols};
 use ratatui_themes::{Theme, ThemeName, ThemePalette};
 
 use crate::conf::{self, RuntimeConf};
+use crate::fileengine::LinkStatus::{ERRFILE, ERRLINK};
 use crate::fileengine::{FileData, FileEngine, LinkStatus};
 use crate::widgets::theme_picker::{PickerAction, ThemePicker};
 use crate::{APPNAME, fileengine};
@@ -46,6 +47,12 @@ pub struct App {
 struct FileList {
     items: Vec<FileData>,
     state: ListState,
+}
+
+enum ItemDisplayOptions {
+    Info,
+    List,
+    Console,
 }
 
 impl Default for App {
@@ -428,22 +435,17 @@ impl App {
         }
         debug!("get_info >> item: {:?}", item);
         let mut lines = vec![ldirtxt, sdirtxt];
+        let mut s = fileengine::get_actual_link_filename(&item.path_buf);
         let (txt, color) = match item.islinked {
             LinkStatus::LINKED => {
-                let st = create_link_display(
-                    fileengine::get_actual_link_filename(&item.path_buf),
-                    script_file,
-                    None,
-                );
+                s.push_str(" -> ");
+                s.push_str(&script_file);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.success)
             }
             LinkStatus::ERRFILE => {
-                let mut st = create_link_display(
-                    fileengine::get_actual_link_filename(&item.path_buf),
-                    "".to_string(),
-                    None,
-                );
-                st.push_str(" is a regular file");
+                s.push_str(" is a regular file");
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
@@ -451,11 +453,9 @@ impl App {
                     Some(t) => t,
                     None => "Unable to read link target".to_string(),
                 };
-                let st = create_link_display(
-                    fileengine::get_actual_link_filename(&item.path_buf),
-                    target,
-                    None,
-                );
+                s.push_str(" -> ");
+                s.push_str(&target);
+                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
                 (st, palette.error)
             }
             LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
@@ -467,6 +467,8 @@ impl App {
         lines
     }
 
+    // impl From<&FileData> for ListItem<'_> {
+    // fn from(file: &FileData) -> Line<'_> {
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
         format_file_line(
             file,
@@ -499,7 +501,13 @@ fn format_file_line(
 
     let target_str = file.path_buf.display().to_string();
 
-    let txt = create_link_display(origin_str, target_str, Some(status_str));
+    let txt = if in_tui_mode() {
+        status_str + &target_str
+    } else {
+        status_str + &origin_str + " -> " + &target_str
+    };
+
+    let txt = truncate_paths(scripts_dir, links_dir, txt);
 
     Line::styled(txt, Style::default().fg(color))
 }
@@ -523,17 +531,13 @@ pub fn pretty_print(feng: FileEngine) {
     }
 }
 
-fn create_link_display(link: String, target: String, status: Option<String>) -> String {
-    const TXTPADDING: usize = 6;
-    let txt = if in_tui_mode() {
-        format!("{}{}", link, target)
-    } else {
-        format!("{}{}{}{}", status.unwrap_or_default(), link, " -> ", target)
-    };
-    if txt.width() + TXTPADDING >= get_columns() as usize {
-        return tico::tico(&link, Option::None) + " -> " + &tico::tico(&target, Option::None);
+fn truncate_paths(spath: &Path, lpath: &Path, text: String) -> String {
+    if text.width() >= get_columns() as usize {
+        return text
+            .replace(&spath.display().to_string(), "<SCRIPTS_DIR>")
+            .replace(&lpath.display().to_string(), "<LINKS_DIR>");
     }
-    txt
+    text
 }
 
 fn get_columns() -> u16 {
