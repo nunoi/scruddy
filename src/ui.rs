@@ -477,7 +477,7 @@ fn format_file_line(
     palette: ThemePalette,
 ) -> Line<'static> {
     let (color, status_str, origin_str) = match file.islinked {
-        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[ NO LINK  ]".to_string()),
+        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK   ]".to_string()),
         LinkStatus::LINKED => (
             palette.success,
             "  ✓ ".to_string(),
@@ -525,8 +525,8 @@ pub fn pretty_print(feng: FileEngine) {
 fn truncate_paths(spath: &Path, lpath: &Path, text: String) -> String {
     if text.width() >= get_columns() as usize {
         return text
-            .replace(&spath.display().to_string(), "<SCRIPTS_DIR>")
-            .replace(&lpath.display().to_string(), "<LINKS_DIR>");
+            .replace(&spath.display().to_string(), "...")
+            .replace(&lpath.display().to_string(), "...");
     }
     text
 }
