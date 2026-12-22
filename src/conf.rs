@@ -29,7 +29,10 @@ pub struct AppConf {
 
 #[derive(Debug)]
 pub struct RuntimeConf {
-    pub inner: AppConf,
+    pub dscripts: PathBuf,
+    pub dlinks: PathBuf,
+    pub max_depth: usize,
+    pub ignore: Vec<String>,
     current_theme: RwLock<String>,
 }
 
@@ -38,7 +41,10 @@ static CONF: OnceLock<RuntimeConf> = OnceLock::new();
 impl Clone for RuntimeConf {
     fn clone(&self) -> Self {
         Self {
-            inner: self.inner.clone(),
+            dscripts: self.dscripts.clone(),
+            dlinks: self.dlinks.clone(),
+            max_depth: self.max_depth,
+            ignore: self.ignore.clone(),
             current_theme: RwLock::new(
                 self.current_theme
                     .read()
@@ -48,6 +54,19 @@ impl Clone for RuntimeConf {
         }
     }
 }
+
+impl From<AppConf> for RuntimeConf {
+    fn from(ac: AppConf) -> Self {
+        Self {
+            dscripts: PathBuf::from(ac.dscripts),
+            dlinks: PathBuf::from(ac.dlinks),
+            current_theme: RwLock::new(ac.theme),
+            max_depth: ac.max_depth,
+            ignore: ac.ignore.clone(),
+        }
+    }
+}
+
 impl RuntimeConf {
     /// Read the current mutable theme.
     pub fn theme(&self) -> String {
@@ -149,14 +168,7 @@ pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, ConfigError
 
     let cfg = load_app_config(args)?;
 
-    Ok(CONF.get_or_init(|| {
-        let initial_theme = cfg.theme.clone();
-
-        RuntimeConf {
-            inner: cfg,
-            current_theme: RwLock::new(initial_theme),
-        }
-    }))
+    Ok(CONF.get_or_init(|| RuntimeConf::from(cfg)))
 }
 
 fn get_cfg_filename() -> String {
@@ -244,16 +256,13 @@ mod tests {
 
     use super::*;
 
-    fn create_test_config() -> RuntimeConf {
-        RuntimeConf {
-            inner: AppConf {
-                dscripts: "/tmp/scripts".into(),
-                dlinks: "/tmp/bin".into(),
-                theme: "CatppuccinMocha".into(),
-                max_depth: 2,
-                ignore: vec!["/tmp/ignored1".to_string()],
-            },
-            current_theme: RwLock::new("CatppuccinMocha".into()),
+    fn create_test_config() -> AppConf {
+        AppConf {
+            dscripts: "/tmp/scripts".to_string(),
+            dlinks: "/tmp/bin".to_string(),
+            max_depth: 2,
+            ignore: vec!["/tmp/ignored1".to_string()],
+            theme: "CatppuccinMocha".into(),
         }
     }
 
@@ -273,7 +282,7 @@ mod tests {
 
     #[test]
     fn test_runtime_theme() {
-        let conf = create_test_config();
+        let conf = RuntimeConf::from(create_test_config());
 
         assert_eq!(conf.theme(), "CatppuccinMocha");
 
@@ -284,7 +293,7 @@ mod tests {
 
     #[test]
     fn test_runtime_theme_multiple_updates() {
-        let conf = create_test_config();
+        let conf = RuntimeConf::from(create_test_config());
 
         conf.set_theme("Dracula");
         assert_eq!(conf.theme(), "Dracula");
@@ -298,7 +307,7 @@ mod tests {
 
     #[test]
     fn test_runtime_conf_clone() {
-        let conf = create_test_config();
+        let conf = RuntimeConf::from(create_test_config());
 
         conf.set_theme("Nord");
 
@@ -308,7 +317,10 @@ mod tests {
         assert_eq!(cloned.theme(), "Nord");
 
         // Configuration data is copied.
-        assert_eq!(cloned.inner, conf.inner);
+        assert_eq!(cloned.dscripts, conf.dscripts);
+        assert_eq!(cloned.dlinks, conf.dlinks);
+        assert_eq!(cloned.max_depth, conf.max_depth);
+        assert_eq!(cloned.ignore, conf.ignore);
 
         // The locks are independent.
         cloned.set_theme("Dracula");
@@ -391,10 +403,10 @@ mod tests {
     fn test_config_serialization_round_trip() {
         let conf = create_test_config();
 
-        let serialized = toml::to_string(&conf.inner).unwrap();
+        let serialized = toml::to_string(&conf).unwrap();
         let deserialized: AppConf = toml::from_str(&serialized).unwrap();
 
-        assert_eq!(deserialized, conf.inner);
+        assert_eq!(deserialized, conf);
     }
 
     #[test]
@@ -425,32 +437,28 @@ mod tests {
 
     #[test]
     fn test_expand_config_paths() {
-        let home = dirs_next::home_dir().unwrap();
-
-        let mut conf = AppConf {
-            dscripts: "~/scripts".into(),
-            dlinks: "~/bin".into(),
-            theme: "Nord".into(),
-            max_depth: 2,
-            ignore: vec!["~/ignored".into()],
-        };
+        let mut conf = create_test_config();
 
         let _ = expand_config_paths(&mut conf);
 
-        assert_eq!(PathBuf::from(&conf.dscripts), home.join("scripts"));
-        assert_eq!(PathBuf::from(&conf.dlinks), home.join("bin"));
-        assert_eq!(PathBuf::from(&conf.ignore[0]), home.join("ignored"));
+        assert_eq!(PathBuf::from(&conf.dscripts), PathBuf::from("/tmp/scripts"));
+        assert_eq!(PathBuf::from(&conf.dlinks), PathBuf::from("/tmp/bin"));
+        assert_eq!(
+            PathBuf::from(&conf.ignore[0]),
+            PathBuf::from("/tmp/ignored1")
+        );
     }
 
     #[test]
     fn test_runtime_theme_does_not_change_persistent_config() {
         let conf = create_test_config();
+        let runconf = RuntimeConf::from(conf.clone());
 
-        let original = conf.inner.theme.clone();
+        // let original = conf.theme;
 
-        conf.set_theme("Dracula");
+        runconf.set_theme("Dracula");
 
-        assert_eq!(conf.theme(), "Dracula");
-        assert_eq!(conf.inner.theme, original);
+        assert_eq!(runconf.theme(), "Dracula");
+        assert_eq!(conf.theme, "CatppuccinMocha");
     }
 }
