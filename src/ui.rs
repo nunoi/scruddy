@@ -278,7 +278,7 @@ impl App {
             "Terminal size too small!",
             Style::default().fg(self.theme.palette().error),
         ))];
-        message.extend((0..10).map(|_| Line::default().dark_gray()));
+        message.push(Line::default());
         message.push(Line::from(format!(
             "Current: {}x{} | Required: {}x{}",
             area.width, area.height, MINCOLS, MINROWS
@@ -292,7 +292,7 @@ impl App {
         // Vertically center the warning box
         let [_, center, _] = Layout::vertical([
             Constraint::Fill(1),
-            Constraint::Length(14),
+            Constraint::Length(5),
             Constraint::Fill(1),
         ])
         .areas(area);
