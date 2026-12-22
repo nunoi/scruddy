@@ -523,7 +523,8 @@ pub fn pretty_print(feng: FileEngine) {
 }
 
 fn truncate_paths(spath: &Path, lpath: &Path, text: String) -> String {
-    if text.width() >= get_columns() as usize {
+    const PADDING: usize = 6;
+    if text.width() + PADDING >= get_columns() as usize {
         return text
             .replace(&spath.display().to_string(), "...")
             .replace(&lpath.display().to_string(), "...");
