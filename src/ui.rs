@@ -433,12 +433,12 @@ impl App {
             LinkStatus::LINKED => {
                 s.push_str(" -> ");
                 s.push_str(&script_file);
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(s);
                 (st, palette.success)
             }
             LinkStatus::ERRFILE => {
                 s.push_str(" is a regular file");
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(s);
                 (st, palette.error)
             }
             LinkStatus::ERRLINK => {
@@ -448,7 +448,7 @@ impl App {
                 };
                 s.push_str(" -> ");
                 s.push_str(&target);
-                let st = truncate_paths(&self.conf.dscripts, &self.conf.dlinks, s);
+                let st = truncate_paths(s);
                 (st, palette.error)
             }
             LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
@@ -461,21 +461,12 @@ impl App {
     }
 
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
-        format_file_line(
-            file,
-            &self.conf.dscripts,
-            &self.conf.dlinks,
-            self.theme.palette(),
-        )
+        format_file_line(file)
     }
 }
 
-fn format_file_line(
-    file: &FileData,
-    scripts_dir: &Path,
-    links_dir: &Path,
-    palette: ThemePalette,
-) -> Line<'static> {
+fn format_file_line(file: &FileData) -> Line<'static> {
+    let palette = get_palette();
     let (color, status_str, origin_str) = match file.islinked {
         LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK   ]".to_string()),
         LinkStatus::LINKED => (
@@ -498,12 +489,22 @@ fn format_file_line(
         status_str + &origin_str + " -> " + &target_str
     };
 
-    let txt = truncate_paths(scripts_dir, links_dir, txt);
+    let txt = truncate_paths(txt);
 
     Line::styled(txt, Style::default().fg(color))
 }
 
 pub fn pretty_print(feng: FileEngine) {
+    let fdata = feng.get_file_list();
+
+    for file in &fdata {
+        let line = format_file_line(file);
+
+        println_styled_line(&line);
+    }
+}
+
+fn get_palette() -> ThemePalette {
     let runtime_conf = conf::get();
 
     let theme_name = runtime_conf
@@ -511,18 +512,12 @@ pub fn pretty_print(feng: FileEngine) {
         .parse::<ThemeName>()
         .expect("Invalid theme");
 
-    let palette = theme_name.palette();
-
-    let fdata = feng.get_file_list();
-
-    for file in &fdata {
-        let line = format_file_line(file, &runtime_conf.dscripts, &runtime_conf.dlinks, palette);
-
-        println_styled_line(&line);
-    }
+    theme_name.palette()
 }
 
-fn truncate_paths(spath: &Path, lpath: &Path, text: String) -> String {
+fn truncate_paths(text: String) -> String {
+    let spath = &conf::get().dscripts;
+    let lpath = &conf::get().dlinks;
     const PADDING: usize = 6;
     if text.width() + PADDING >= get_columns() as usize {
         return text
