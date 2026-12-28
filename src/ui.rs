@@ -428,38 +428,8 @@ impl App {
         let tmp = fileengine::get_actual_link_filename(&item.path_buf);
         ldirtxt.push_span(tmp);
         debug!("get_info >> item: {:?}", item);
-        let mut lines = vec![ldirtxt, sdirtxt];
-        // let (txt, color) = match item.islinked {
-        //     LinkStatus::LINKED => {
-        //         s.push_str(" -> ");
-        //         s.push_str(&script_file);
-        //         let st = truncate_paths(s);
-        //         (st, palette.success)
-        //     }
-        //     LinkStatus::ERRFILE => {
-        //         s.push_str(" is a regular file");
-        //         let st = truncate_paths(s);
-        //         (st, palette.error)
-        //     }
-        //     LinkStatus::ERRLINK => {
-        //         let target = match fileengine::get_actual_link_target_filename(&item.path_buf) {
-        //             Some(t) => t,
-        //             None => "Unable to read link target".to_string(),
-        //         };
-        //         s.push_str(" -> ");
-        //         s.push_str(&target);
-        //         let st = truncate_paths(s);
-        //         (st, palette.error)
-        //     }
-        //     LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
-        // };
-        // lines.push(Line::from(vec![Span::styled(
-        //     txt,
-        //     Style::default().bg(color).fg(palette.bg),
-        // )]));
         let lnkline = format_file_line(item, Mode::Info);
-        lines.push(lnkline);
-        lines
+        vec![ldirtxt, sdirtxt, lnkline]
     }
 
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
@@ -469,74 +439,61 @@ impl App {
 
 fn format_file_line(file: &FileData, mode: Mode) -> Line<'static> {
     let palette = get_palette();
-    // let origin_str = fileengine::get_actual_link_filename(&file.path_buf);
-    let (color, symbol, stub_str, origin_str, target_str) = match file.islinked {
+
+    let path = file.path_buf.display().to_string();
+
+    let (color, symbol, stub, origin, target) = match file.islinked {
         LinkStatus::NOTLINKED => (
             palette.fg,
-            "  ☐ ".to_string(),
-            "[NO LINK   ]".to_string(),
-            Some("".to_string()),
-            Some(file.path_buf.display().to_string()),
+            "☐",
+            "[NO LINK]",
+            Some(String::new()),
+            path.clone(),
         ),
         LinkStatus::LINKED => (
             palette.success,
-            "  ✓ ".to_string(),
-            "".to_string(),
+            "✓",
+            "",
             Some(fileengine::get_actual_link_filename(&file.path_buf)),
-            Some(file.path_buf.display().to_string()),
+            path.clone(),
         ),
-        LinkStatus::ERRFILE => (
+        LinkStatus::ERRFILE => (palette.error, "✗", "[UNLINKABLE]", None, path.clone()),
+        LinkStatus::ERRLINK => (
             palette.error,
-            "  ✗ ".to_string(),
-            "[UNLINKABLE]".to_string(),
+            "✗",
+            "[UNLINKABLE]",
             None,
-            Some(file.path_buf.display().to_string()),
+            fileengine::get_actual_link_target_filename(&file.path_buf)
+                .unwrap_or_else(|| "Unable to read link target".to_string()),
         ),
-        LinkStatus::ERRLINK => {
-            let target = match fileengine::get_actual_link_target_filename(&file.path_buf) {
-                Some(t) => t,
-                None => "Unable to read link target".to_string(),
-            };
-            (
-                palette.error,
-                "  ✗ ".to_string(),
-                "[UNLINKABLE]".to_string(),
-                None,
-                Some(target),
-            )
-        }
     };
 
-    let mut style = Style::default().fg(color);
+    let style = match mode {
+        Mode::Info => Style::default().bg(color).fg(palette.bg),
+        _ => Style::default().fg(color),
+    };
 
     let final_txt = match mode {
-        Mode::List => symbol + &target_str.unwrap_or("".to_string()),
-        Mode::Console => {
-            symbol
-                + &stub_str
-                + &origin_str.unwrap_or("".to_string())
-                + " -> "
-                + &target_str.unwrap_or("".to_string())
-        }
-        Mode::Info => {
-            let orig = fileengine::get_actual_link_filename(&file.path_buf);
-            let target = match fileengine::get_actual_link_target_filename(&file.path_buf) {
-                Some(t) => t,
-                None => "is a regular file".to_string(),
-            };
-            style = Style::default().bg(color).fg(palette.bg);
+        Mode::List => format!("  {symbol} {target}"),
 
-            if file.islinked != LinkStatus::NOTLINKED {
-                orig + " -> " + &target
-            } else {
-                "".to_string()
-            }
+        Mode::Console => format!(
+            "  {symbol} {stub}{} -> {target}",
+            origin.as_deref().unwrap_or("")
+        ),
+
+        Mode::Info if file.islinked != LinkStatus::NOTLINKED => {
+            let orig = fileengine::get_actual_link_filename(&file.path_buf);
+
+            let target = fileengine::get_actual_link_target_filename(&file.path_buf)
+                .unwrap_or_else(|| "is a regular file".to_string());
+
+            format!("{orig} -> {target}")
         }
+
+        Mode::Info => String::new(),
     };
 
-    let txt = truncate_paths(final_txt);
-
-    Line::styled(txt, style)
+    Line::styled(truncate_paths(final_txt), style)
 }
 
 pub fn pretty_print(feng: FileEngine) {
@@ -561,14 +518,16 @@ fn get_palette() -> ThemePalette {
 }
 
 fn truncate_paths(text: String) -> String {
-    let spath = &conf::get().dscripts;
-    let lpath = &conf::get().dlinks;
     const PADDING: usize = 6;
+
     if text.width() + PADDING >= get_columns() as usize {
+        let conf = conf::get();
+
         return text
-            .replace(&spath.display().to_string(), "...")
-            .replace(&lpath.display().to_string(), "...");
+            .replace(&conf.dscripts.display().to_string(), "...")
+            .replace(&conf.dlinks.display().to_string(), "...");
     }
+
     text
 }
 
