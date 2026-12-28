@@ -430,6 +430,19 @@ impl App {
         debug!("get_info >> item: {:?}", item);
         let lnkline = format_file_line(item, Mode::Info);
         vec![ldirtxt, sdirtxt, lnkline]
+
+        // let script_dir = item.path_buf.display().to_string();
+        // let link_dir = fileengine::get_actual_link_filename(&item.path_buf);
+
+        // debug!("get_info >> item: {:?}", item);
+
+        // vec![
+        //     Line::from("Scripts directory:"),
+        //     Line::from(script_dir),
+        //     Line::from("Links directory:"),
+        //     Line::from(link_dir),
+        //     format_file_line(item, Mode::Info),
+        // ]
     }
 
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
