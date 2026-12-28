@@ -63,11 +63,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.info {
         println!("Configuration file: {}", config_path.display());
         let path = env::current_dir()?;
-        println!("Config file options: {:?}", runtime_conf);
-        println!("Command line arguments: {:?}", args);
-        println!("Current directory: {}", path.display());
-        println!("The scripts directory is {:?}", runtime_conf.dscripts);
-        println!("The links directory is {:?}", runtime_conf.dlinks);
+        println!("Command line arguments:     {:#?}", args);
+        println!("Consolidated configuration: {:#?}", runtime_conf);
+        println!("Current directory           {}", path.display());
+        println!(
+            "The scripts directory       {}",
+            runtime_conf.dscripts.display()
+        );
+        println!(
+            "The links directory         {}",
+            runtime_conf.dlinks.display()
+        );
         return Ok(());
     }
 

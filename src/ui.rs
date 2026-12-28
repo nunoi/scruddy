@@ -421,28 +421,14 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
-        let script_file = item.path_buf.display().to_string();
-        let mut sdirtxt = Line::from("Scripts directory: ".to_string());
-        sdirtxt.push_span(script_file.clone());
-        let mut ldirtxt = Line::from("Links directory:   ".to_string());
-        let tmp = fileengine::get_actual_link_filename(&item.path_buf);
-        ldirtxt.push_span(tmp);
         debug!("get_info >> item: {:?}", item);
-        let lnkline = format_file_line(item, Mode::Info);
-        vec![ldirtxt, sdirtxt, lnkline]
-
-        // let script_dir = item.path_buf.display().to_string();
-        // let link_dir = fileengine::get_actual_link_filename(&item.path_buf);
-
-        // debug!("get_info >> item: {:?}", item);
-
-        // vec![
-        //     Line::from("Scripts directory:"),
-        //     Line::from(script_dir),
-        //     Line::from("Links directory:"),
-        //     Line::from(link_dir),
-        //     format_file_line(item, Mode::Info),
-        // ]
+        let scripts_dir = item.path_buf.display().to_string();
+        let links_dir = fileengine::get_actual_link_filename(&item.path_buf);
+        vec![
+            Line::from("Scripts directory:".to_owned() + &scripts_dir),
+            Line::from("Links directory:".to_owned() + &links_dir),
+            format_file_line(item, Mode::Info),
+        ]
     }
 
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
@@ -481,11 +467,6 @@ fn format_file_line(file: &FileData, mode: Mode) -> Line<'static> {
         ),
     };
 
-    let style = match mode {
-        Mode::Info => Style::default().bg(color).fg(palette.bg),
-        _ => Style::default().fg(color),
-    };
-
     let final_txt = match mode {
         Mode::List => format!("  {symbol} {target}"),
 
@@ -497,13 +478,18 @@ fn format_file_line(file: &FileData, mode: Mode) -> Line<'static> {
         Mode::Info if file.islinked != LinkStatus::NOTLINKED => {
             let orig = fileengine::get_actual_link_filename(&file.path_buf);
 
-            let target = fileengine::get_actual_link_target_filename(&file.path_buf)
-                .unwrap_or_else(|| "is a regular file".to_string());
-
-            format!("{orig} -> {target}")
+            match fileengine::get_actual_link_target_filename(&file.path_buf) {
+                Some(target) => format!("{orig} -> {target}"),
+                None => format!("{orig} is a regular file"),
+            }
         }
 
         Mode::Info => String::new(),
+    };
+
+    let style = match mode {
+        Mode::Info => Style::default().bg(color).fg(palette.bg),
+        _ => Style::default().fg(color),
     };
 
     Line::styled(truncate_paths(final_txt), style)
