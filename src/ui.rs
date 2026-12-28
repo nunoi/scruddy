@@ -1,6 +1,6 @@
 use crossterm::event::EventStream;
 use crossterm::style::StyledContent;
-use crossterm::terminal::{self, is_raw_mode_enabled};
+use crossterm::terminal;
 use futures::StreamExt;
 use log::{debug, error, trace};
 use notify::event::{MetadataKind, ModifyKind};
@@ -31,7 +31,11 @@ use crate::{APPNAME, fileengine};
 const MINCOLS: u16 = 80;
 const MINROWS: u16 = 12;
 
-// static IN_TUI_MODE: AtomicBool = AtomicBool::new(false);
+pub enum Mode {
+    Console,
+    List,
+    Info,
+}
 
 pub struct App {
     conf: &'static RuntimeConf,
@@ -417,88 +421,129 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
-        let palette = self.theme.palette();
         let script_file = item.path_buf.display().to_string();
         let mut sdirtxt = Line::from("Scripts directory: ".to_string());
         sdirtxt.push_span(script_file.clone());
         let mut ldirtxt = Line::from("Links directory:   ".to_string());
         let tmp = fileengine::get_actual_link_filename(&item.path_buf);
-        if !tmp.is_empty() {
-            ldirtxt.push_span(tmp);
-        }
+        ldirtxt.push_span(tmp);
         debug!("get_info >> item: {:?}", item);
         let mut lines = vec![ldirtxt, sdirtxt];
-        let mut s = fileengine::get_actual_link_filename(&item.path_buf);
-        let (txt, color) = match item.islinked {
-            LinkStatus::LINKED => {
-                s.push_str(" -> ");
-                s.push_str(&script_file);
-                let st = truncate_paths(s);
-                (st, palette.success)
-            }
-            LinkStatus::ERRFILE => {
-                s.push_str(" is a regular file");
-                let st = truncate_paths(s);
-                (st, palette.error)
-            }
-            LinkStatus::ERRLINK => {
-                let target = match fileengine::get_actual_link_target_filename(&item.path_buf) {
-                    Some(t) => t,
-                    None => "Unable to read link target".to_string(),
-                };
-                s.push_str(" -> ");
-                s.push_str(&target);
-                let st = truncate_paths(s);
-                (st, palette.error)
-            }
-            LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
-        };
-        lines.push(Line::from(vec![Span::styled(
-            txt,
-            Style::default().bg(color).fg(palette.bg),
-        )]));
+        // let (txt, color) = match item.islinked {
+        //     LinkStatus::LINKED => {
+        //         s.push_str(" -> ");
+        //         s.push_str(&script_file);
+        //         let st = truncate_paths(s);
+        //         (st, palette.success)
+        //     }
+        //     LinkStatus::ERRFILE => {
+        //         s.push_str(" is a regular file");
+        //         let st = truncate_paths(s);
+        //         (st, palette.error)
+        //     }
+        //     LinkStatus::ERRLINK => {
+        //         let target = match fileengine::get_actual_link_target_filename(&item.path_buf) {
+        //             Some(t) => t,
+        //             None => "Unable to read link target".to_string(),
+        //         };
+        //         s.push_str(" -> ");
+        //         s.push_str(&target);
+        //         let st = truncate_paths(s);
+        //         (st, palette.error)
+        //     }
+        //     LinkStatus::NOTLINKED => ("".to_string(), palette.bg),
+        // };
+        // lines.push(Line::from(vec![Span::styled(
+        //     txt,
+        //     Style::default().bg(color).fg(palette.bg),
+        // )]));
+        let lnkline = format_file_line(item, Mode::Info);
+        lines.push(lnkline);
         lines
     }
 
     fn file_to_line(&self, file: &FileData) -> Line<'static> {
-        format_file_line(file)
+        format_file_line(file, Mode::List)
     }
 }
 
-fn format_file_line(file: &FileData) -> Line<'static> {
+fn format_file_line(file: &FileData, mode: Mode) -> Line<'static> {
     let palette = get_palette();
-    let (color, status_str, origin_str) = match file.islinked {
-        LinkStatus::NOTLINKED => (palette.fg, "  ☐ ".to_string(), "[NO LINK   ]".to_string()),
+    // let origin_str = fileengine::get_actual_link_filename(&file.path_buf);
+    let (color, symbol, stub_str, origin_str, target_str) = match file.islinked {
+        LinkStatus::NOTLINKED => (
+            palette.fg,
+            "  ☐ ".to_string(),
+            "[NO LINK   ]".to_string(),
+            Some("".to_string()),
+            Some(file.path_buf.display().to_string()),
+        ),
         LinkStatus::LINKED => (
             palette.success,
             "  ✓ ".to_string(),
-            fileengine::get_actual_link_filename(&file.path_buf),
+            "".to_string(),
+            Some(fileengine::get_actual_link_filename(&file.path_buf)),
+            Some(file.path_buf.display().to_string()),
         ),
-        _ => (
+        LinkStatus::ERRFILE => (
             palette.error,
             "  ✗ ".to_string(),
             "[UNLINKABLE]".to_string(),
+            None,
+            Some(file.path_buf.display().to_string()),
         ),
+        LinkStatus::ERRLINK => {
+            let target = match fileengine::get_actual_link_target_filename(&file.path_buf) {
+                Some(t) => t,
+                None => "Unable to read link target".to_string(),
+            };
+            (
+                palette.error,
+                "  ✗ ".to_string(),
+                "[UNLINKABLE]".to_string(),
+                None,
+                Some(target),
+            )
+        }
     };
 
-    let target_str = file.path_buf.display().to_string();
+    let mut style = Style::default().fg(color);
 
-    let txt = if in_tui_mode() {
-        status_str + &target_str
-    } else {
-        status_str + &origin_str + " -> " + &target_str
+    let final_txt = match mode {
+        Mode::List => symbol + &target_str.unwrap_or("".to_string()),
+        Mode::Console => {
+            symbol
+                + &stub_str
+                + &origin_str.unwrap_or("".to_string())
+                + " -> "
+                + &target_str.unwrap_or("".to_string())
+        }
+        Mode::Info => {
+            let orig = fileengine::get_actual_link_filename(&file.path_buf);
+            let target = match fileengine::get_actual_link_target_filename(&file.path_buf) {
+                Some(t) => t,
+                None => "is a regular file".to_string(),
+            };
+            style = Style::default().bg(color).fg(palette.bg);
+
+            if file.islinked != LinkStatus::NOTLINKED {
+                orig + " -> " + &target
+            } else {
+                "".to_string()
+            }
+        }
     };
 
-    let txt = truncate_paths(txt);
+    let txt = truncate_paths(final_txt);
 
-    Line::styled(txt, Style::default().fg(color))
+    Line::styled(txt, style)
 }
 
 pub fn pretty_print(feng: FileEngine) {
     let fdata = feng.get_file_list();
 
     for file in &fdata {
-        let line = format_file_line(file);
+        let line = format_file_line(file, Mode::Console);
 
         println_styled_line(&line);
     }
@@ -544,10 +589,6 @@ fn println_styled_line(line: &Line) {
         print!("{}", StyledContent::new(ct_style, &span.content));
     }
     println!();
-}
-
-fn in_tui_mode() -> bool {
-    is_raw_mode_enabled().unwrap_or(false)
 }
 
 fn is_relevant_fs_event(kind: &EventKind) -> bool {
