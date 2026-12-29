@@ -1,4 +1,5 @@
 use clap::Parser;
+use crossterm::style::Stylize;
 use serde::Serialize;
 use std::env;
 
@@ -36,6 +37,51 @@ pub struct Arguments {
     info: bool,
 }
 
+impl Arguments {
+    fn pretty_print(args: Arguments) {
+        println!(
+            "    {}\t\t{}",
+            "scripts directory".yellow(),
+            args.dscripts.as_deref().unwrap_or("none").green()
+        );
+        println!(
+            "    {}\t\t{}",
+            "links directory".yellow(),
+            args.dlinks.as_deref().unwrap_or("none").green()
+        );
+        println!(
+            "    {}\t\t\t{}",
+            "max depth".yellow(),
+            args.max_depth
+                .map_or_else(|| "none".to_string(), |d| d.to_string())
+                .green()
+        );
+        println!(
+            "    {}\t\t\t{}",
+            "ignore list".yellow(),
+            args.ignore
+                .as_deref()
+                .map_or_else(|| "none".to_string(), |list| list.join(", "))
+                .green()
+        );
+        println!(
+            "    {}\t\t\t{}",
+            "theme".yellow(),
+            args.theme.as_deref().unwrap_or("none").green()
+        );
+        println!(
+            "    {}\t\t\t{}",
+            "print".yellow(),
+            args.print.to_string().green()
+        );
+        println!(
+            "    {}\t\t\t{}",
+            "info".yellow(),
+            args.info.to_string().green()
+        );
+    }
+}
+
 static APPNAME: &str = env!("CARGO_PKG_NAME");
 
 #[tokio::main]
@@ -61,18 +107,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     if args.info {
-        println!("Configuration file: {}", config_path.display());
         let path = env::current_dir()?;
-        println!("Command line arguments:     {:#?}", args);
-        println!("Consolidated configuration: {:#?}", runtime_conf);
-        println!("Current directory           {}", path.display());
         println!(
-            "The scripts directory       {}",
-            runtime_conf.dscripts.display()
+            "{}\t\t{}",
+            "Current directory".cyan().bold(),
+            path.to_string_lossy().green()
         );
         println!(
-            "The links directory         {}",
-            runtime_conf.dlinks.display()
+            "{}\t\t{}",
+            "Configuration file".cyan().bold(),
+            config_path.to_string_lossy().green()
+        );
+        println!("{}", "Command line arguments".cyan().bold(),);
+        Arguments::pretty_print(args);
+        println!(
+            "{}\n{}",
+            "Consolidated configuration".cyan().bold(),
+            runtime_conf
         );
         return Ok(());
     }

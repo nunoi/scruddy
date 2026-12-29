@@ -1,9 +1,11 @@
 use std::{
+    fmt,
     path::PathBuf,
     sync::{OnceLock, RwLock},
 };
 
 use clapfig::{Clapfig, Schema};
+use crossterm::style::Stylize;
 use serde::{Deserialize, Serialize};
 
 use crate::{APPNAME, Arguments};
@@ -64,6 +66,43 @@ impl From<AppConf> for RuntimeConf {
             max_depth: ac.max_depth,
             ignore: ac.ignore.clone(),
         }
+    }
+}
+
+impl fmt::Display for RuntimeConf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // writeln!(f, "Config [")?;
+        writeln!(
+            f,
+            "    {}\t\t{}",
+            "scripts directory".yellow(),
+            self.dscripts.to_string_lossy().green()
+        )?;
+        writeln!(
+            f,
+            "    {}\t\t{}",
+            "links directory".yellow(),
+            self.dlinks.to_string_lossy().green()
+        )?;
+        writeln!(
+            f,
+            "    {}\t\t\t{}",
+            "max depth".yellow(),
+            self.max_depth.to_string().green()
+        )?;
+        writeln!(
+            f,
+            "    {}\t\t\t{}",
+            "ignore list".yellow(),
+            self.ignore.join(", ").green()
+        )?;
+        writeln!(
+            f,
+            "    {}\t\t\t{}",
+            "theme".yellow(),
+            self.current_theme.read().unwrap().as_str().green()
+        )?;
+        write!(f, "")
     }
 }
 
