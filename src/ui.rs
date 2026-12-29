@@ -416,17 +416,18 @@ impl App {
         Paragraph::new(text)
             .block(block)
             .fg(palette.fg)
-            .wrap(Wrap { trim: false })
+            // .wrap(Wrap { trim: false })
             .render(area, buf);
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
+        // let palette = self.theme.palette();
         debug!("get_info >> item: {:?}", item);
         let scripts_dir = item.path_buf.display().to_string();
         let links_dir = fileengine::get_actual_link_filename(&item.path_buf);
         vec![
-            Line::from("Scripts directory:".to_owned() + &scripts_dir),
-            Line::from("Links directory:".to_owned() + &links_dir),
+            Line::from("Links:   ".to_owned() + &links_dir),
+            Line::from("Scripts: ".to_owned() + &scripts_dir),
             format_file_line(item, Mode::Info),
         ]
     }
