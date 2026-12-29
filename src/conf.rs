@@ -251,19 +251,6 @@ fn load_sample_config() -> Result<AppConf, ConfigError> {
 // This is used when config file does not exist
 // We need to init config to create and print example config
 pub fn print_sample_config() {
-    let filename = match get_config_filename() {
-        Ok(path) => path,
-        Err(err) => {
-            eprintln!("Failed to determine configuration filename: {}", err);
-            return;
-        }
-    };
-
-    if filename.exists() {
-        eprintln!("Configuration file already exists: {:?}", filename);
-        return;
-    }
-
     let conf = match load_sample_config() {
         Ok(conf) => conf,
         Err(err) => {
@@ -271,12 +258,12 @@ pub fn print_sample_config() {
             return;
         }
     };
-
-    println!("Error: configuration file {:?} not found.", filename);
-    println!("\nPlease create it with the following format:");
-
     match toml::to_string_pretty(&conf) {
         Ok(toml) => {
+            let filename =
+                get_config_filename().expect("Failed to determine configuration filename");
+            println!("Error: configuration file {:?} not found.", filename);
+            println!("\nPlease create it with the following format:");
             println!("\n##### start example config\n");
             println!("{}", toml);
             println!("##### end example config");
@@ -285,7 +272,6 @@ pub fn print_sample_config() {
             eprintln!("Failed to serialize configuration: {}", err);
         }
     }
-
     println!("\nExiting program due to lack of configuration file.");
 }
 
