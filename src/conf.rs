@@ -248,7 +248,7 @@ fn load_sample_config() -> Result<AppConf, ConfigError> {
     Ok(cfg)
 }
 
-// This is used when config file does not exist
+// This is used only when config file does not exist
 // We need to init config to create and print example config
 pub fn print_sample_config() {
     let conf = match load_sample_config() {
