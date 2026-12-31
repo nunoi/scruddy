@@ -1,8 +1,0 @@
-theme = "CatppuccinMocha"
-dlinks = "/home/nuno/tmp/scruddy"
-dscripts = "/home/nuno/src/bash-scripts/src"
-max_depth = 2
-ignore = [ "classdojo/",
-           "legacy/",
-           "samba/"
-]
