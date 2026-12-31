@@ -71,7 +71,6 @@ impl From<AppConf> for RuntimeConf {
 
 impl fmt::Display for RuntimeConf {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // writeln!(f, "Config [")?;
         writeln!(
             f,
             "    {}\t\t{}",
@@ -94,7 +93,7 @@ impl fmt::Display for RuntimeConf {
             f,
             "    {}\t\t\t{}",
             "ignore list".yellow(),
-            self.ignore.join(", ").green()
+            self.ignore.join(",").green()
         )?;
         writeln!(
             f,
@@ -200,7 +199,6 @@ fn expand_config_paths(cfg: &mut AppConf) -> Result<(), ConfigError> {
 }
 
 pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, ConfigError> {
-    // Configuration is initialized only once.
     if let Some(conf) = CONF.get() {
         return Ok(conf);
     }
@@ -479,11 +477,11 @@ mod tests {
         let conf = create_test_config();
         let runconf = RuntimeConf::from(conf.clone());
 
-        // let original = conf.theme;
+        let original = conf.theme.clone();
 
         runconf.set_theme("Dracula");
 
         assert_eq!(runconf.theme(), "Dracula");
-        assert_eq!(conf.theme, "CatppuccinMocha");
+        assert_eq!(conf.theme, original);
     }
 }

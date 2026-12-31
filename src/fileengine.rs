@@ -32,7 +32,7 @@ pub enum LinkStatus {
     LINKED,
     NOTLINKED,
     ERRFILE, // error: file with same name exists
-    ERRLINK, // error: link with same name to diff target exists
+    ERRLINK, // error: link with same name but to different target exists
 }
 
 impl Default for FileEngine {

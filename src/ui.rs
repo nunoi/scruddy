@@ -135,7 +135,6 @@ impl App {
             match self.theme_picker.handle_key(key) {
                 PickerAction::Selected(new_theme) => {
                     self.theme = Theme::new(new_theme.name);
-                    // self.theme.palette() = self.theme.palette();
                     self.conf.set_theme(new_theme.name.slug().to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
@@ -421,7 +420,6 @@ impl App {
     }
 
     fn get_info(&self, item: &FileData) -> Vec<Line<'_>> {
-        // let palette = self.theme.palette();
         debug!("get_info >> item: {:?}", item);
         let scripts_dir = item.path_buf.display().to_string();
         let links_dir = fileengine::get_actual_link_filename(&item.path_buf);

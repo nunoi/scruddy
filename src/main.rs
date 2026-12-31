@@ -61,7 +61,7 @@ impl Arguments {
             "ignore list".yellow(),
             args.ignore
                 .as_deref()
-                .map_or_else(|| "none".to_string(), |list| list.join(", "))
+                .map_or_else(|| "none".to_string(), |list| list.join(","))
                 .green()
         );
         println!(

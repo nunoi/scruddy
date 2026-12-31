@@ -16,7 +16,6 @@ pub enum PickerAction {
     Cancelled,
 }
 
-/// Generic popup picker supporting any item type that implements `Display`.
 pub struct ThemePicker {
     pub title: String,
     pub items: Vec<Theme>,
@@ -89,10 +88,8 @@ impl ThemePicker {
         let height = (self.items.len() as u16 + 2).min(area.height - 2);
         let popup_area = centered_rect(45, height, area);
 
-        // buf.set_style(area, Style::new().add_modifier(Modifier::DIM));
         dim_area(buf, area);
 
-        // 1. Clear underlying cells directly on the buffer
         Clear.render(popup_area, buf);
 
         let list_items: Vec<ListItem> = self
@@ -115,7 +112,6 @@ impl ThemePicker {
             )
             .highlight_symbol("▶ ");
 
-        // 3. Render stateful list directly into the buffer
         StatefulWidget::render(list, popup_area, buf, &mut self.list_state);
     }
 

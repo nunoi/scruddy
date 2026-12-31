@@ -50,3 +50,6 @@ link to
 * If a script is linked to by a link with a different name it will be
 ignored and the user can create another link to same script
 
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file 
