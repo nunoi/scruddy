@@ -34,6 +34,35 @@ ignore = [ "class/**",
 ]
 ~~~
 
+## Compiling and running
+
+To compile a `rust` development environment is needed.
+
+Just go to the **scruddy** source directory and run `cargo build --release`.
+That will compile and store the executable in `target/release`.
+
+You can then copy the executable to anywhere you like.
+
+To run just execute `scruddy`. Add `-h` if you would like to see the options.
+
+~~~
+./target/release/scruddy -h
+Script linking buddy
+
+Usage: scruddy [OPTIONS]
+
+Options:
+      --dscripts <DSCRIPTS>    directory where scripts are located
+      --dlinks <DLINKS>        directory where links are located
+      --theme <THEME>          theme
+      --max-depth <MAX_DEPTH>  maximum depth to follow subdirs - using 1 will not enter subdirs
+      --ignore <IGNORE>        list of directories to ignore
+  -p, --print                  Print basic summary without launching the text interface
+  -i, --info                   Print basic information without launching the text interface
+  -h, --help                   Print help
+  -V, --version                Print version
+~~~
+
 ## Important caveats
 
 * Directories are ignored

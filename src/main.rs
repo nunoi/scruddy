@@ -11,19 +11,19 @@ pub mod widgets;
 #[derive(Parser, Default, Debug, Serialize)]
 #[command(author = "egsoft", version, about = "Script linking buddy")]
 pub struct Arguments {
-    /// directory where scripts are located
+    /// Directory where scripts are located
     #[arg(long)]
     pub dscripts: Option<String>,
-    /// directory where links are located
+    /// Directory where links are located
     #[arg(long)]
     pub dlinks: Option<String>,
-    /// theme
+    /// Theme
     #[arg(long)]
     pub theme: Option<String>,
-    /// maximum depth to follow subdirs - using 1 will not enter subdirs
+    /// Maximum depth to follow subdirs - using 1 will not enter subdirs
     #[arg(long)]
     pub max_depth: Option<usize>,
-    /// list of directories to ignore
+    /// List of directories to ignore, comma separated
     #[arg(long, value_delimiter = ',')]
     pub ignore: Option<Vec<String>>,
 
@@ -91,21 +91,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Logs are only available in debug versions (configured in Cargo.toml)
     env_logger::init();
 
-    // if config file does not exist print sample config and exit
-    let config_path = conf::get_config_filename().map_err(std::io::Error::other)?;
-
-    if !config_path.is_file() {
-        conf::print_sample_config();
-        return Ok(());
-    }
-
-    let runtime_conf = conf::init_config(&args)?;
+    let runtime_conf = match conf::init_config(&args) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{}", e);
+            std::process::exit(1);
+        }
+    };
 
     if args.print {
         let fengine = fileengine::FileEngine::new();
         ui::pretty_print(fengine);
         return Ok(());
     }
+
     if args.info {
         let path = env::current_dir()?;
         println!(
@@ -116,7 +115,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!(
             "{}\t\t{}",
             "Configuration file".cyan().bold(),
-            config_path.to_string_lossy().green()
+            conf::get_config_filename()?.display().to_string().green(),
         );
         println!("{}", "Command line arguments".cyan().bold(),);
         Arguments::pretty_print(args);

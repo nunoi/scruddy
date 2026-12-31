@@ -38,6 +38,42 @@ pub struct RuntimeConf {
     current_theme: RwLock<String>,
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("Configuration file not found: {0}")]
+    File(PathBuf),
+
+    #[error("Failed to determine configuration filename")]
+    Other(),
+
+    #[error("{0}")]
+    Load(#[from] clapfig::ClapfigError),
+
+    #[error("Validation error: {0}")]
+    Validation(#[from] ConfigValidationError),
+
+    #[error("Failed to expand path '{path}': {source}")]
+    PathExpansion {
+        path: String,
+        source: shellexpand::LookupError<std::env::VarError>,
+    },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigValidationError {
+    #[error("max_depth must be greater than zero")]
+    InvalidMaxDepth,
+
+    #[error("scripts directory '{0}' not found")]
+    InvalidScriptsDirectory(String),
+
+    #[error("links directory '{0}' not found")]
+    InvalidLinksDirectory(String),
+
+    #[error("unsupported theme: {0}")]
+    InvalidTheme(String),
+}
+
 static CONF: OnceLock<RuntimeConf> = OnceLock::new();
 
 impl Clone for RuntimeConf {
@@ -126,46 +162,20 @@ impl AppConf {
             return Err(ConfigValidationError::InvalidMaxDepth);
         }
 
-        if self.dscripts.trim().is_empty() {
-            return Err(ConfigValidationError::EmptyScriptsDirectory);
+        if !PathBuf::from(&self.dscripts).is_dir() {
+            return Err(ConfigValidationError::InvalidScriptsDirectory(
+                self.dscripts.clone(),
+            ));
         }
 
-        if self.dlinks.trim().is_empty() {
-            return Err(ConfigValidationError::EmptyLinksDirectory);
+        if !PathBuf::from(&self.dlinks).is_dir() {
+            return Err(ConfigValidationError::InvalidLinksDirectory(
+                self.dlinks.clone(),
+            ));
         }
 
         Ok(())
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ConfigError {
-    #[error("Failed to load configuration: {0}")]
-    Load(#[from] clapfig::ClapfigError),
-
-    #[error(transparent)]
-    Validation(#[from] ConfigValidationError),
-
-    #[error("Failed to expand path '{path}': {source}")]
-    PathExpansion {
-        path: String,
-        source: shellexpand::LookupError<std::env::VarError>,
-    },
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ConfigValidationError {
-    #[error("max_depth must be greater than zero")]
-    InvalidMaxDepth,
-
-    #[error("scripts directory cannot be empty")]
-    EmptyScriptsDirectory,
-
-    #[error("links directory cannot be empty")]
-    EmptyLinksDirectory,
-
-    #[error("unsupported theme: {0}")]
-    InvalidTheme(String),
 }
 
 /// Access the loaded configuration anywhere in the app.
@@ -203,18 +213,33 @@ pub fn init_config(args: &Arguments) -> Result<&'static RuntimeConf, ConfigError
         return Ok(conf);
     }
 
+    // if config file does not exist print sample config and exit
+    let config_path = get_config_filename()?;
+
+    if !config_path.is_file() {
+        print_sample_config();
+        return Err(ConfigError::File(config_path));
+    }
+
     let cfg = load_app_config(args)?;
 
     Ok(CONF.get_or_init(|| RuntimeConf::from(cfg)))
 }
 
-fn get_cfg_filename() -> String {
+fn get_app_config_filename() -> String {
     format!("{APPNAME}.toml")
 }
 
-pub fn get_config_filename() -> Result<PathBuf, String> {
+fn get_app_config_path() -> Result<PathBuf, ConfigError> {
+    let mut path = dirs_next::config_dir().ok_or(ConfigError::Other())?;
+
+    path.push(APPNAME);
+    Ok(path)
+}
+
+pub fn get_config_filename() -> Result<PathBuf, ConfigError> {
     let mut path = get_app_config_path()?;
-    path.push(get_cfg_filename());
+    path.push(get_app_config_filename());
     Ok(path)
 }
 
@@ -225,14 +250,6 @@ fn expand_path(path: &str) -> Result<String, ConfigError> {
             path: path.to_string(),
             source,
         })
-}
-
-fn get_app_config_path() -> Result<PathBuf, String> {
-    let mut path =
-        dirs_next::config_dir().ok_or_else(|| "Configuration directory not found".to_string())?;
-
-    path.push(APPNAME);
-    Ok(path)
 }
 
 fn load_sample_config() -> Result<AppConf, ConfigError> {
@@ -256,21 +273,18 @@ pub fn print_sample_config() {
             return;
         }
     };
+    // println!("\nConfiguration file not found - exiting program");
+    println!("\nYou can use this example to create your configuration file");
     match toml::to_string_pretty(&conf) {
         Ok(toml) => {
-            let filename =
-                get_config_filename().expect("Failed to determine configuration filename");
-            println!("Error: configuration file {:?} not found.", filename);
-            println!("\nPlease create it with the following format:");
             println!("\n##### start example config\n");
             println!("{}", toml);
-            println!("##### end example config");
+            println!("##### end example config\n");
         }
         Err(err) => {
             eprintln!("Failed to serialize configuration: {}", err);
         }
     }
-    println!("\nExiting program due to lack of configuration file.");
 }
 
 #[cfg(test)]
