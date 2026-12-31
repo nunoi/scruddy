@@ -13,10 +13,10 @@ use crate::{APPNAME, Arguments};
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Schema)]
 pub struct AppConf {
     // directory where scripts are located
-    #[clapfig(default = "/home/user/scripts_dir")]
+    #[clapfig(default = "scripts_dir")]
     pub dscripts: String,
     // directory where links are located
-    #[clapfig(default = "/home/user/bin")]
+    #[clapfig(default = "links_dir")]
     pub dlinks: String,
     // theme
     #[clapfig(default = "CatppuccinMocha")]
@@ -46,7 +46,7 @@ pub enum ConfigError {
     #[error("Failed to determine configuration filename")]
     Other(),
 
-    #[error("{0}")]
+    #[error(transparent)]
     Load(#[from] clapfig::ClapfigError),
 
     #[error("Validation error: {0}")]
@@ -100,7 +100,7 @@ impl From<AppConf> for RuntimeConf {
             dlinks: PathBuf::from(ac.dlinks),
             current_theme: RwLock::new(ac.theme),
             max_depth: ac.max_depth,
-            ignore: ac.ignore.clone(),
+            ignore: ac.ignore,
         }
     }
 }
@@ -267,7 +267,11 @@ fn load_sample_config() -> Result<AppConf, ConfigError> {
 // We need to init config to create and print example config
 pub fn print_sample_config() {
     let conf = match load_sample_config() {
-        Ok(conf) => conf,
+        Ok(mut c) => {
+            c.dscripts = default_scripts_dir();
+            c.dlinks = default_links_dir();
+            c
+        }
         Err(err) => {
             eprintln!("Failed to load configuration defaults: {}", err);
             return;
@@ -285,6 +289,22 @@ pub fn print_sample_config() {
             eprintln!("Failed to serialize configuration: {}", err);
         }
     }
+}
+
+fn default_scripts_dir() -> String {
+    dirs_next::home_dir()
+        .unwrap_or_default()
+        .join("scripts_dir")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn default_links_dir() -> String {
+    dirs_next::home_dir()
+        .unwrap_or_default()
+        .join("links_dir")
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[cfg(test)]
