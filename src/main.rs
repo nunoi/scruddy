@@ -35,6 +35,10 @@ pub struct Arguments {
     /// Print basic information without launching the text interface.
     #[arg(short, long, conflicts_with = "print")]
     info: bool,
+
+    /// Print list of available themes
+    #[arg(short, long)]
+    list_themes: bool,
 }
 
 impl Arguments {
@@ -102,6 +106,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.print {
         let fengine = fileengine::FileEngine::new();
         ui::pretty_print(fengine);
+        return Ok(());
+    }
+
+    if args.list_themes {
+        ui::list_themes();
         return Ok(());
     }
 

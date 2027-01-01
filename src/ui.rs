@@ -62,17 +62,15 @@ impl App {
     pub fn new() -> App {
         let runtime_conf = conf::get();
 
-        let theme_name = runtime_conf
-            .theme()
-            .parse::<ThemeName>()
-            .expect("Invalid theme");
+        let theme =
+            Theme::new(theme_name_from_display_name(&conf::get().theme()).expect("Invalid theme"));
 
         let feng = FileEngine::new();
         Self {
             conf: runtime_conf,
             should_exit: false,
             error_message: None,
-            theme: Theme::new(theme_name),
+            theme: theme,
             file_list: FileList {
                 items: Vec::new(),
                 state: ListState::default(),
@@ -135,7 +133,8 @@ impl App {
             match self.theme_picker.handle_key(key) {
                 PickerAction::Selected(new_theme) => {
                     self.theme = Theme::new(new_theme.name);
-                    self.conf.set_theme(new_theme.name.slug().to_string());
+                    // self.conf.set_theme(new_theme.name.slug().to_string());
+                    self.conf.set_theme(new_theme.name.to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
             }
@@ -504,15 +503,25 @@ pub fn pretty_print(feng: FileEngine) {
     }
 }
 
+pub fn list_themes() {
+    for t in ThemeName::all() {
+        println!("{t}");
+    }
+}
+
 fn get_palette() -> ThemePalette {
-    let runtime_conf = conf::get();
+    // let runtime_conf = conf::get();
 
-    let theme_name = runtime_conf
-        .theme()
-        .parse::<ThemeName>()
-        .expect("Invalid theme");
+    // let theme_name = runtime_conf
+    //     .theme()
+    //     .parse::<ThemeName>()
+    //     .expect("Invalid theme");
 
-    theme_name.palette()
+    let tn = &conf::get().theme();
+    debug!("get_palette >> theme name: {}", &tn);
+    let t = Theme::new(theme_name_from_display_name(tn).expect("Invalid theme"));
+
+    t.palette()
 }
 
 fn truncate_paths(text: String) -> String {
@@ -546,6 +555,14 @@ fn println_styled_line(line: &Line) {
         print!("{}", StyledContent::new(ct_style, &span.content));
     }
     println!();
+}
+
+fn theme_name_from_display_name(name: &str) -> Option<ThemeName> {
+    let target = name.trim();
+    ThemeName::all()
+        .iter()
+        .copied()
+        .find(|theme| theme.display_name().eq_ignore_ascii_case(target))
 }
 
 fn is_relevant_fs_event(kind: &EventKind) -> bool {

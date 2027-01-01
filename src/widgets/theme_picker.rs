@@ -1,3 +1,4 @@
+use crate::conf;
 use crossterm::event::{KeyCode, KeyEvent};
 use log::debug;
 use ratatui::{
@@ -32,11 +33,14 @@ impl Default for ThemePicker {
 impl ThemePicker {
     pub fn new() -> Self {
         let mut list_state = ListState::default();
+        list_state.select(Some(0));
         let mut tlist: Vec<Theme> = Vec::<Theme>::with_capacity(32);
         for tname in ThemeName::all() {
+            if tname.display_name() == conf::get().theme() {
+                list_state.select(Some(tlist.len()));
+            }
             tlist.push(Theme::new(*tname));
         }
-        list_state.select(Some(0));
         Self {
             title: "Select Theme".to_string(),
             items: tlist,
