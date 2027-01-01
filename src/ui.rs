@@ -132,8 +132,7 @@ impl App {
         if self.theme_picker.is_open {
             match self.theme_picker.handle_key(key) {
                 PickerAction::Selected(new_theme) => {
-                    self.theme = Theme::new(new_theme.name);
-                    // self.conf.set_theme(new_theme.name.slug().to_string());
+                    self.theme = new_theme;
                     self.conf.set_theme(new_theme.name.to_string());
                 }
                 PickerAction::Cancelled | PickerAction::None => {}
@@ -510,13 +509,6 @@ pub fn list_themes() {
 }
 
 fn get_palette() -> ThemePalette {
-    // let runtime_conf = conf::get();
-
-    // let theme_name = runtime_conf
-    //     .theme()
-    //     .parse::<ThemeName>()
-    //     .expect("Invalid theme");
-
     let tn = &conf::get().theme();
     debug!("get_palette >> theme name: {}", &tn);
     let t = Theme::new(theme_name_from_display_name(tn).expect("Invalid theme"));
